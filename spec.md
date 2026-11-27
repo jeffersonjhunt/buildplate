@@ -534,7 +534,12 @@ starts, the card plays it at no cost to the 65C02.
 - **Volumes:** the settings' MUSIC VOL sets `SN_MIX` for source 0 (tunes), 0–10 mapped onto 0–255; the effects keep
   source 2 at 255. Don't use `PB_VOLUME` or `SN_VOLUME`: they set the master volume, effects included. MUSIC OFF
   stops the tune; EFFECTS OFF plays none.
-- **The sound bank** for the effects. None of it needs a claim.
+- **The sound bank** for the effects. None of it needs a claim. The samples live in the card's own store and play
+  from there; main RAM only stages them on the way in, as `GX_ASSET` stages a picture for the video card. Both legs
+  are DMA: disk to RAM by `DM_LOAD`, RAM to the card by `SN_SAMPLE`/`SN_EFFECTS` (channel 2, 4 KB pieces, about
+  4,700 cycles a piece by chapter 8's figures, so the whole bank is well under 20 ms of CPU). After that the staging
+  RAM is free and an effect is one short command. OODOS has no disk-to-card load yet (`hw/design.md` Q14, "Loading
+  from a file", not built); when it comes, the staging step becomes that one call.
   1. **Load** at startup (the warm boot empties the card's store, so every run loads it): `DM_LOAD` `STAX.SFX` to
      physical `$90000` (two calls: one loads at most 64 KB), then `SN_SAMPLE` for each of the sixteen samples (8-bit unsigned at 20,000 Hz, no loop; flags 0, so
      a `$00` byte is made `$01` by the card) and one `SN_EFFECTS` for the effect table. `tools/mkbank.py` (unit B9)
