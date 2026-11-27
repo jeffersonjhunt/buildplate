@@ -9,10 +9,10 @@ A falling-block game for the OO-1, `STAX.COM`. The spec is [spec.md](spec.md), t
   container, `/Users/jhunt/Source/Edda/games/stax` on the Mac). Origin: the Gitea server,
   `ssh://git@git.tworivers:2222/jeffersonjhunt/stax.git` (web <https://git.tworivers:9443>). GitHub and
   CodeCommit are only ever mirrors, never the origin.
-- **The OO-1 repo:** `../../6502` (`jeffersonjhunt/6502`). The game needs OODOS 0.12 (OOLIB interface 13: direct
-  640, `GB_DIRECT`, `DM_VFILLW`), on its branch `feat/video-640` until that merges. Build against a checkout of that
-  branch through the Makefile's `SIX`; never commit to the OO-1 repo from here, and never write into its build
-  directories (build OODOS and the emulator into this repo's `build/`, as OO-Amp does).
+- **The OO-1 repo:** `../../6502` (`jeffersonjhunt/6502`), its `main`: OODOS 0.18, OOLIB interface 18 (direct 640,
+  full-resolution sprites, sound card revision 3). Before 1.0 its interfaces change freely, so pull it before each
+  unit and read what changed; build against it through the Makefile's `SIX`. Never commit to the OO-1 repo from
+  here, and never write into its build directories (build OODOS and the emulator into this repo's `build/`, as OO-Amp does).
 - **The model to copy:** OO-Amp, `../../ooamp`: a program in its own repo built against `../6502`, its Makefile,
   `cfg/`, `test/` and `tools/`.
 - **If the game needs something OODOS or OOLIB doesn't have,** write a request in the OO-1 repo's style (OO-Amp's

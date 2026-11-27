@@ -17,4 +17,4 @@ overtime. Tagline: STACK FAST.
 | [tools/](tools/) | the scripts that made all of it |
 | [reference/](reference/) | the owner's answers and pointers into the OO-1 repo |
 
-Builds against the OO-1 repo (`../../6502`), OODOS 0.12 or later.
+Builds against the OO-1 repo's `main` (`../../6502`): OODOS 0.18, OOLIB interface 18.

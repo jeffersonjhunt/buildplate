@@ -2,7 +2,7 @@
 
 Screen type 7 (direct 640): 640x480, a $0RGB word a pixel (RGB444, 4,096 colours), double buffered. The layout
 is a 40x30 grid of 16x16 cells. Everything is rounded to 12-bit colour; pictures get 4x4 ordered dither.
-Blocks are an 8x8 design shown doubled (block_cells), since the falling piece is a sprite on the 320x240 grid.
+Blocks are a 16x16 design (block_cells), drawn one to one: the falling piece is a full-resolution sprite.
 """
 import math
 import random
@@ -110,29 +110,37 @@ def mark_w(h):
 
 # ---------------------------------------------------------------- blocks, 16x16, direct colour
 def block_cells(kind, ghost=False):
-    """The 8x8 block design, one entry a sprite pixel: a colour, or None for transparent.
+    """The 16x16 block design, one entry a screen pixel: a colour, or None for transparent.
 
-    Blocks are drawn at 8x8 and shown doubled (16x16 on screen), because the falling piece and
-    its ghost are sprites, which the card shows on a 320x240 grid; locked blocks use the same
-    8x8 art doubled, so a piece looks the same falling and locked. At most 5 colours a piece
-    (light, upper face, lower face, dark, glint), in its own 16-colour sprite palette group."""
+    The falling piece and its ghost are full-resolution sprites (SPRCTL's FULL, one sprite pixel a
+    screen pixel), so blocks are drawn at 16x16 and locked blocks use the same art copied from the
+    UI sheet: a piece looks the same falling and locked. Seven colours a piece (light edge,
+    highlight, upper face, lower face, shade, dark edge, glint), in its own 16-colour sprite
+    palette group."""
     lt, bs, dk = PIECES[kind]
-    up, lo = mix(lt, bs, 0.55), mix(bs, dk, 0.2)
-    g = [[None] * 8 for _ in range(8)]
+    hi, up = mix(lt, bs, 0.3), mix(lt, bs, 0.6)
+    lo, sh = mix(bs, dk, 0.15), mix(bs, dk, 0.55)
+    g = [[None] * 16 for _ in range(16)]
     if ghost:
-        for i in range(0, 8, 2):
-            g[0][i] = g[7][i + 1] = g[i + 1][0] = g[i][7] = bs
+        for i in range(0, 16, 2):
+            g[0][i] = g[15][i + 1] = g[i + 1][0] = g[i][15] = bs
         return g
-    for j in range(8):
-        for i in range(8):
-            c = up if i + j < 7 else lo
+    for j in range(16):
+        for i in range(16):
+            c = up if i + j < 15 else lo
+            if i == 1 or j == 1:
+                c = hi
+            if i == 14 or j == 14:
+                c = sh
             if i == 0 or j == 0:
                 c = lt
-            if i == 7 or j == 7:
+            if i == 15 or j == 15:
                 c = dk
             g[j][i] = c
-    g[2][2] = WHITE
-    g[2][3] = g[3][2] = lt
+    for (i, j) in ((3, 3), (4, 3), (3, 4)):
+        g[j][i] = WHITE
+    for (i, j) in ((5, 3), (3, 5), (4, 4), (6, 3), (3, 6)):
+        g[j][i] = lt
     return g
 
 
@@ -141,9 +149,7 @@ def block(img, x, y, kind, ghost=False):
     for j, row in enumerate(block_cells(kind, ghost)):
         for i, c in enumerate(row):
             if c is not None:
-                for dy in (0, 1):
-                    for dx in (0, 1):
-                        px[x + 2 * i + dx, y + 2 * j + dy] = c
+                px[x + i, y + j] = c
 
 
 def well_cell(img, x, y, top=False):

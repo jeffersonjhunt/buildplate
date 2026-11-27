@@ -9,28 +9,31 @@ The spec is [spec.md](spec.md); where this plan and the spec disagree, the spec 
 
 ## B0 — Scaffold
 
-- `Makefile` after `../../ooamp/Makefile`: `SIX ?= ../../6502` (a checkout of `feat/video-640` until it merges),
+- `Makefile` after `../../ooamp/Makefile`: `SIX ?= ../../6502` (its `main`),
   OODOS and the emulator built into `build/` from `$(SIX)`'s sources and nothing written into `$(SIX)`; ca65 with
   OODOS's `include/` and `backplane.inc`; linked with `oolib.lib`; OODOS's 65C816 rules gate and `w1.py` over the
   image; ld65's warnings fatal; `make`, `make test`, `make webcard`, `make assets` (runs `tools/`).
-- `src/stax.s`: checks `FT_INFO` for interface version 13 and the flags (spec, "Timing and the main loop"),
-  prints one line with function 9 and ends with `JMP WBOOT`; prints why and exits on a failed check.
-- `test/`: a `CcpRig` smoke test that runs it and reads the line; a negative test (FT_INFO patched to interface 12)
+- `src/stax.s`: checks `FT_INFO`'s service flags and the video card (spec, "Timing and the main loop"; no interface
+  version check), prints one line with function 9 and ends with `JMP WBOOT`; prints why and exits on a failed check.
+- `test/`: a `CcpRig` smoke test that runs it and reads the line; a negative test (a machine with no video card)
   that sees the refusal.
 - **Done:** `make test` passes; the rules gate and `w1.py` run on the image and are seen to fail on a planted `SMB`
   and on a segment at `$4000`.
 
 ## B1 — Frame and input
 
-- Event area (layout 2), `ES_NOQUEUE`, console mode, the `FT_WAIT` loop with catch-up, the held-action mask from
-  `EV_KEYS` and controller 1, the queue drained, DAS/ARR; a debug line of held actions and the frame count.
+- Event area (layout 2), console mode, the `FT_WAIT` loop with catch-up, the held-action mask from `EV_KEYS` and
+  controller 1, the queue drained (`EK_SOUND` events skipped and passed on), DAS/ARR; a debug line of held actions
+  and the frame count.
+- **Measure** OODOS's cycles a frame with the area open, idle and with a tune playing (`PLAYSID`'s tune will do).
 - **Done:** a `CcpRig` test presses and holds keys through `UsbCard` and reads the expected masks, including a tap
   shorter than a frame.
 
 ## B2 — Video foundation
 
-- `tools/mkuisheet.py`: the UI sheet, the sprite images, `src/sheet.inc` and the 4 KB font (`src/font.inc`), all
-  drawn by `tools/ooe_mock640.py`'s code so the game and the mockups are one design. `STAX.OGX` by `mkasset.py`.
+- `tools/mkuisheet.py`: the UI sheet, the 16×16 sprite images, `src/sheet.inc` and the 4 KB font (`src/font.inc`),
+  all drawn by `tools/ooe_mock640.py`'s code so the game and the mockups are one design. `STAX.OGX` by `mkasset.py`
+  (`sprites --table --full`). Full-resolution sprites on (`GX_SPRFULL`).
 - `render/screen.s`: the two screens (16 KB aligned), the draw list, apply/flip/replay; the primitives: sheet copy
   by `DM_VCOPY`, `GX_FRECT`, `GX_TEXT`, the row shift by `GX_BCOPY`.
 - Draw the play screen's static parts (header, panels, empty well, footer) over a plain backdrop.
@@ -73,17 +76,21 @@ The spec is [spec.md](spec.md); where this plan and the spec disagree, the spec 
 
 ## B8 — Music
 
-- `tools/mksid.py` and `player/`: each song of `tools/stax_album.py` as a two-SID PSID with a 6502 play routine;
-  `JOB01.SID`–`JOB10.SID`. Loading and playing them by the `.sid` library; pause, resume, volume, job changes.
+- `tools/mksid.py` and `player/`: each song of `tools/stax_album.py` as a two-SID PSID (SID B at `$D420`, marked for
+  the 8580) with a 6502 play routine; `JOB01.SID`–`JOB10.SID`. Loading and playing them by the `.sid` library on the
+  card's tune player; pause, resume, the music volume by `SN_MIX`, job changes, a tune's stall or end handled.
 - **Measure** the play routine's worst frame on the 6510 (about 17,000 cycles is the frame).
 - **Done:** for all ten songs, every frame's SID registers from the play routine equal `sidtrack.play()`'s; one
   changed note in a song's data makes the test fail.
 
 ## B9 — Effects
 
-- `tools/mkwaves.py`: `STAX.WAV` and `src/waves.inc` from `audio/sfx/`; the ES5503 claimed, loaded and played,
-  one oscillator a kind, the priorities.
-- **Done:** a test triggers each effect and reads its oscillator's registers; the game runs without the chip.
+- `tools/mkbank.py`: `STAX.SFX` and `src/sfx.inc` from `audio/sfx/`: the sixteen samples and the sample-effect
+  table. The bank loaded at startup into the card's store (`DM_LOAD` to `$90000`, `SN_SAMPLE`, `SN_EFFECTS`), played
+  by `SN_EFFECT` at the spec's priorities.
+- **Done:** a test triggers each effect and sees the card start a voice for it (its `SK_VOICE_DONE`, or the card's
+  state through the emulator); a low-priority effect never steals a line stop's voice; the game runs without a
+  sound card.
 
 ## B10 — Screens and files
 

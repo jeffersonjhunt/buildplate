@@ -7,8 +7,9 @@ by touching that hardware itself. The play follows modern guideline mechanics: a
 and lock delay. Ten jobs (levels) each have their own backdrop and their own song, faster every job, then an endless
 overtime. The program ends with `JMP WBOOT`, which also hands every OOLIB resource back.
 
-Written 2026-11-20 against the OO-1 repo (`jeffersonjhunt/6502`) at branch `feat/video-640` `8bf169f1`: OODOS 0.12,
-OOLIB interface version 13, video card revision 2 with layer type 7 ("direct 640"). The plan is [PLAN.md](PLAN.md);
+Written 2026-11-20 and brought up to date 2026-11-26 against the OO-1 repo (`jeffersonjhunt/6502`) at `main`
+`a2451bf2`: OODOS 0.18, OOLIB interface version 18, video card revision 2 with layer type 7 ("direct 640") and
+full-resolution sprites, sound card revision 3 (the card as a device). The plan is [PLAN.md](PLAN.md);
 the screens are in [mockups/](mockups/); the art, audio and the scripts that make them are in [art/](art/),
 [audio/](audio/) and [tools/](tools/).
 
@@ -17,13 +18,14 @@ the screens are in [mockups/](mockups/); the art, audio and the scripts that mak
 `AGENTS.md` first and follow it. Where this spec and the OO-1 repo's books disagree, the books win; where a book is
 silent, trust the code. Your references are the OODOS Programmer's Guide (`docs/oodos-programmers-guide/`, chapter 8
 for OOLIB, chapter 7 for each BDOS function), the OO-1 Technical Reference (`docs/oo1-technical-reference/`,
-chapter 6 for video and 7 for sound) and `hw/video640.md`. Write 6502 assembly for ca65/ld65. Work through
+chapter 6 for video and 7 for sound), `hw/video640.md` and `hw/sprites640.md`. Write 6502 assembly for ca65/ld65. Work through
 [PLAN.md](PLAN.md)'s units in order, under the `sdlc` skill (see [CLAUDE.md](CLAUDE.md)). If you need something
 OOLIB doesn't offer, stop and ask the owner rather than reaching for the hardware.
 
-**Depends on OODOS 0.12.** Layer type 7, `GB_DIRECT` and `DM_VFILLW` are on the OO-1 repo's `feat/video-640`
-branch, built in the emulator and not yet merged to `main`. Until they are, build against a checkout of that branch
-(the Makefile's `SIX` variable), and require interface version 13 at startup.
+**Built against the OO-1 repo's `main`.** Everything the game uses is merged there: the direct 640 layer (OODOS
+0.12), full-resolution sprites (0.13) and sound card revision 3 through function 82 (0.17). Before OODOS 1.0 a program
+ships with the OODOS it was built for and checks no interface version (the repo's pre-1.0 rule, `AGENTS.md`): read
+`FT_INFO`'s version for a log line if you like, but never refuse on it.
 
 ## Goals
 
@@ -51,7 +53,8 @@ branch, built in the emulator and not yet merged to `main`. Until they are, buil
 - **The W1 contract** (`oodos/tools/w1.py`): while OOLIB's graphics library is linked, no code, data or BSS may sit
   in `$4000–$7FFF`. Usable memory is `$0300–$3FFF` (15.6 KB) and `$8000–$BFFC` (16 KB).
 - **What OODOS owns** and the game leaves alone: interrupts and vectors, the DMA channels, the north bridge's windows,
-  the sound card's 6510 (except through function 82 and the `.sid` library), the VIA's ACR, IER, IFR and timer 1, and
+  the sound card (a program reaches it only through function 82 and the linked library; it never writes the card's
+  registers), the VIA's IER bit for timer 1 (timer 1 itself is the program's since OODOS 0.16, unused here), and
   every video register (OOLIB writes them).
 - **ld65's warnings are fatal**, as in OO-Amp's and OODOS's builds.
 - **No Digital Research text or code** anywhere in the program or its comments.
@@ -61,11 +64,11 @@ branch, built in the emulator and not yet merged to `main`. Until they are, buil
 | What | Made by | Notes |
 | --- | --- | --- |
 | `STAX.COM` | ca65/ld65, linked with `oolib.lib` | through OODOS's rules gate and `w1.py`, as OO-Amp's Makefile does |
-| `STAX.OGX` | `mkasset.py direct640` + `sprites` + `combine` | the UI sheet (blocks, frame corners, logo, title name, stamps) and the sprite images |
+| `STAX.OGX` | `mkasset.py direct640` + `sprites` + `combine` | the UI sheet (blocks, frame corners, logo, title name, stamps) and the 16×16 sprite images |
 | `src/font.inc`, `src/sheet.inc` | `tools/mkuisheet.py` | the game's face as a 4 KB `GX_FONT` font, and the sheet's coordinates |
 | `TITLE.OGX`, `BG01.OGX` … `BG10.OGX` | `mkasset.py direct640` | one 640×480 picture each: the title's, and each job's at play brightness |
 | `JOB01.SID` … `JOB10.SID` | `tools/mksid.py` + a 6502 play routine | two-SID PSID tunes, one per job |
-| `STAX.WAV` | `tools/mkwaves.py` | the sixteen effects laid out for the ES5503's wave RAM, with their table |
+| `STAX.SFX` | `tools/mkbank.py` | the sound bank: the sixteen samples and the effect table, for the card's `SN_SAMPLE` and `SN_EFFECTS` |
 | `HISCORE.DAT`, `SETTINGS.DAT` | the game | one 128-byte record each; absent means defaults |
 | a card image | `make webcard`, as OO-Amp's | every file above on one drive, for the emulator's web UI |
 
@@ -98,7 +101,7 @@ Seven tetrominoes, each defined by 4 cell offsets per rotation state (0, R, 2, L
 ### Randomizer
 
 - 7-bag: shuffle all 7 pieces (Fisher–Yates), deal them in order, refill when empty. Pick each index with rejection sampling from PRNG bytes so there is no modulo bias.
-- PRNG: 16-bit xorshift (state must never be 0). Seed it from the event area's frame counter (`EV_FRAMES`) at the moment the player presses Start (force nonzero). After seeding, logic never reads hardware for randomness.
+- PRNG: 16-bit xorshift (state must never be 0). Seed it at the moment the player presses Start from OODOS's random source, function 78 (`O_RANDOM`, two bytes; force nonzero); if that call is refused, from the event area's frame counter (`EV_FRAMES`). After seeding, logic never reads hardware for randomness, and a test seeds it directly.
 - Show the next 5 pieces in a preview queue.
 
 ### Movement and rotation
@@ -205,7 +208,7 @@ Input comes from OOLIB's **event area** (layout 2, BDOS function 80's `FT_OPEN` 
 ### Reading input (`input.s`)
 
 - Once a frame, build a 2-byte **held-action mask** from `EV_KEYS` (usage *u* is bit *u* AND 7 of byte `EV_KEYS + u/8`) OR'd with controller 1's `EC_BITS` (`EV_CTL` + 0). Edge-detect against last frame's mask for rotate, hard drop, hold and pause.
-- Drain the event queue every frame (`EV_QTAIL` up to `EV_QHEAD`): key presses that came and went within one frame are still seen there, so a quick tap of rotate is never lost. Also hand every `EK_SOUND` event to the sound module (see Sound).
+- Drain the event queue every frame (`EV_QTAIL` up to `EV_QHEAD`): key presses that came and went within one frame are still seen there, so a quick tap of rotate is never lost. The sound card's events arrive in the same queue as `EK_SOUND` (a tune started or ended, an effect's voice done or stolen): input skips them and hands them to the sound module (see Sound). They are few, a handful a song, so they never crowd keys out.
 - **DAS:** `DAS_FRAMES` = 10 (167 ms) before auto-repeat. **ARR:** `ARR_FRAMES` = 2; 0 means jump to the wall. Both adjustable in settings (DAS 3–18, ARR 0–6 frames).
 - When left and right are both held, the most recently pressed one wins. DAS charge carries across piece spawns.
 - A key held when the area was opened isn't in `EV_KEYS` until it is released and pressed again; that's fine at the title screen.
@@ -234,8 +237,8 @@ src/
   game.inc               constants, state offsets, sprite and sheet coordinates
   platform/frame.s       event area, FT_WAIT, catch-up
   platform/input.s       EV_KEYS + controller 1 -> held mask, queue drain, DAS/ARR
-  platform/sound.s       JOBnn.SID by the .sid library, ES5503 effects
-  platform/files.s       STAX.OGX, the .SCR screens, the .SID and .WAV files, HISCORE/SETTINGS
+  platform/sound.s       JOBnn.SID by the .sid library, the sound bank's effects
+  platform/files.s       STAX.OGX, the .SCR screens, the .SID and .SFX files, HISCORE/SETTINGS
   engine/pieces.s        shape tables
   engine/srs.s           kick tables + rotate
   engine/rng.s           xorshift16 + 7-bag
@@ -269,7 +272,8 @@ a second memory area at `$8000–$BFFC` in this repo's cfg; nothing may land in 
 | Game state | ~64 bytes | below |
 | Draw list | ≤ 1 KB | the frame's draw operations, replayed on the other buffer (see Video) |
 | Font | 4 KB | `GX_FONT`'s 256 × 8×16 characters: the game's face as glyph halves (see Text) |
-| SID tune buffer | the largest tune | read before `SID_PLAY` sends it to the card; reused |
+| SID tune buffer | the largest tune | in the TPA, where `SID_PARSE` reads its header; read before `SID_PLAY` sends it to the card; reused |
+| Sound bank | ~115 KB, not in the TPA | `STAX.SFX`, loaded by `DM_LOAD` to physical `$90000` (banks 9–B are the running program's RAM; stay below `GX_STAGE`'s `$BF000`), sent to the card from there, then free |
 | Staging | 4 KB | `GX_STAGE`, physical `$BF000` (bank B) by default, not in the TPA |
 
 ### Game state fields
@@ -299,21 +303,26 @@ a second memory area at `$8000–$BFFC` in this repo's cfg; nothing may land in 
 
 - The game installs **no interrupt handler** and touches no interrupt register. Time is the event area's frame
   counter.
-- **Startup:** `FT_INFO` (function 80, X = 0): interface version **13 or higher** with `OA_FRAME`, `OA_INPUT`,
-  `OA_SOUND` and `OA_DMA` set, and a revision 2 video card; otherwise print why with function 9 and exit. Open the
-  256-byte event area (`FT_OPEN`), set `ES_NOQUEUE`, set the console mode, `GX_INIT` with the area, allocate the two
-  screens, load `STAX.OGX`, start the title.
+- **Startup:** `FT_INFO` (function 80, X = 0): `OA_FRAME`, `OA_INPUT` and `OA_DMA` set, and `GX_INIT` finds the
+  video card; otherwise print why with function 9 and exit. No interface version is checked (see the top). Without
+  `OA_SOUND`, or with `SN_INFO` saying no card (revision 0), the game runs silent. Open the 256-byte event area
+  (`FT_OPEN`), set the console mode, `GX_INIT` with the area, allocate the two screens, load `STAX.OGX`, turn
+  full-resolution sprites on (`GX_SPRFULL`, A = 1), load the sound bank, start the title.
 - **Main loop:** apply the frame's draw list to the back buffer → `GX_FLIP` if anything was drawn, else `FT_WAIT`
   (either way the loop runs once a vertical blank) → `GX_SPRSHOW` → read input → `game_step` → effects → replay last
   frame's list on the new back buffer. Compare `EV_FRAMES`' low byte with the last frame handled; if frames were
   missed, run `game_step` again with the same input, up to 3 catch-up steps, so the speed stays tied to real time.
-- **Frame budget:** about 119,400 cycles, less OODOS's interrupts (~412 a frame for a layout-2 area, more with the
-  vertical-blank copies). `game_step`'s worst case under 25,000. Drawing takes what is left; work that doesn't fit is
+- **Frame budget:** about 119,400 cycles, less OODOS's interrupts: 16–17 millisecond ticks of about 241 cycles each
+  with a layout-2 area open, and the frame's own; while the tune player is claimed, OODOS also asks the card for its
+  status each frame and reads the reply (chapter 8, "What sound costs": a few hundred to a couple of thousand
+  cycles; measure it in B1 with a tune playing). Call it 6,000–8,000 a frame in all. `game_step`'s worst case under
+  25,000. Drawing takes what is left; work that doesn't fit is
   carried to the next frame, in order (see the draw list).
 - No frame or tick hooks in v1. If one is ever added it keeps chapter 8's hook rules.
-- **Exit** (Quit, a fatal error, a failed check): `SID_STOP`, stop and `SN_RELEASE` the ES5503, restore the console
-  mode, `FT_CLOSE`, `JMP WBOOT`. The warm boot also restores the console video, frees the vertical-blank slots and
-  releases every sound part, so a crash still leaves a usable console.
+- **Exit** (Quit, a fatal error, a failed check): `SID_STOP`, `SN_ESTOP` with 0 (every effect voice), restore the
+  console mode, `FT_CLOSE`, `JMP WBOOT`. The warm boot also restores the console video, clears SPRCTL, frees the
+  vertical-blank slots, resets the sound card (every sound stopped, its store emptied, every part released), so a
+  crash still leaves a usable console.
 
 ### State flow
 
@@ -325,8 +334,8 @@ a second memory area at `$8000–$BFFC` in this repo's cfg; nothing may land in 
 
 The screen is **one direct 640 layer, double-buffered**: layer 0 of type 7 (`GB_DIRECT`), 640×480, a `$0RGB` word a
 pixel, no palette, shown from one of two screens in card memory and swapped by `GX_FLIP` at the vertical blank. Layer
-1 is off. The falling piece and its ghost are **sprites**, so a move or a rotation changes only the sprite table,
-never a screen. All drawing goes through OOLIB and function 83; the game writes no video register.
+1 is off. The falling piece and its ghost are **full-resolution sprites**, so a move or a rotation changes only the
+sprite table, never a screen. All drawing goes through OOLIB and function 83; the game writes no video register.
 
 ### What the card gives (OO-1 Technical Reference chapter 6, `hw/video640.md`)
 
@@ -336,10 +345,13 @@ never a screen. All drawing goes through OOLIB and function 83; the game writes 
 - **Card memory:** the program's part is 6,144 pages (1.5 MB). Take each screen on 16 KB (an alignment of 64 pages).
   A direct 640 row straddles a 16 KB slot at rows 12, 25, 38 and 51 of every 64: the library maps each pixel by its
   own address, but code that writes along a row through `GX_VMAP`'s window maps the next page itself.
-- **Sprites** keep their 320×240 grid, each sprite pixel shown 2×2, and their colours are palette indices
-  (`GX_PALINIT` gives them a palette). 64 entries, 32 a line, 8/16/32/64 pixels, 4 or 8 bits, depth 1–3. Over a
-  direct 640 layer 0, depth 2 and 3 draw in front; use depth 3.
-- **Costs, measured on the branch:** a whole direct 640 screen filled by `GX_FRECT` 0.116 s; `GX_PLOT` 498 cycles; a
+- **Full-resolution sprites** (OODOS 0.13, Technical Reference chapter 6, "Full-resolution sprites"): with SPRCTL's
+  FULL on (`GX_SPRFULL`, A = 1), a sprite whose entry has byte 3 bit 7 set is drawn one sprite pixel a screen pixel at
+  a 640×480 position. `GX_SPRFPOS` (A the sprite, X and Y from `GX_X`/`GX_Y`) positions a sprite and makes it full
+  resolution; `GX_SPRPOS` makes it doubled again, so never use it on these. Sprite colours are still palette
+  indices (`GX_PALINIT` gives them a palette). 64 entries, 32 a line, 8/16/32/64 pixels, 4 or 8 bits, depth 1–3.
+  Over a direct 640 layer 0, depth 2 and 3 draw in front; use depth 3. The warm boot clears SPRCTL.
+- **Costs, measured on the direct 640 branch:** a whole direct 640 screen filled by `GX_FRECT` 0.116 s; `GX_PLOT` 498 cycles; a
   600 KB part loaded by `GX_ASSET` 0.67 s.
 
 ### Card memory plan
@@ -349,7 +361,7 @@ never a screen. All drawing goes through OOLIB and function 83; the game writes 
 | Screen A | 2,400 | `GX_VALLOC`, 16 KB aligned |
 | Screen B | 2,400 | the same |
 | UI sheet | ≤ 900 | `STAX.OGX`'s direct 640 part: 640 wide, ≤ 180 rows |
-| Sprite images | 16 | eight 8×8 4-bit images, 256 bytes each as `mkasset.py` pads them |
+| Sprite images | 16 | eight 16×16 4-bit images (128 bytes), 256 bytes each as `mkasset.py` pads them |
 | Palette, sprite table | 4 | `GX_PALINIT`, `GX_SPRINIT` |
 | Free | ≥ 420 | of 6,144 |
 
@@ -393,13 +405,16 @@ holds, at coordinates `tools/mkuisheet.py` also writes to `src/sheet.inc`:
 
 ### Blocks and sprites
 
-- A block is an **8×8 design shown doubled** (`block_cells()` in `tools/ooe_mock640.py`): light edge top-left, dark
-  edge bottom-right, an upper and a lower face, a white glint. Locked blocks are the same design copied from the
-  sheet, so a piece looks the same falling and locked.
-- Sprites 0–3: the active piece, an 8×8 4-bit image, depth 3, palette group of its piece (colours 1 light, 2 upper
-  face, 3 lower face, 4 dark, 5 white). Sprites 4–7: the ghost, the dotted-edge image, same group. A screen pixel
-  (x, y) is sprite position (x / 2, y / 2): a cell at well column c, visible row r is at (120 + 8c, 48 + 8r).
-- `GX_SPRPOS`/`GX_SPRATTR` into the shadow table, `GX_SPRSHOW` once a frame. Hide with depth 0. No `GX_COLL`.
+- A block is a **16×16 design**, drawn one to one (`block_cells()` in `tools/ooe_mock640.py`): a 1-pixel light edge
+  and a highlight inside it top-left, a 1-pixel dark edge and a shade inside it bottom-right, an upper and a lower
+  face split on the diagonal, a white glint. Locked blocks are the same design copied from the sheet, so a piece
+  looks the same falling and locked.
+- Sprites 0–3: the active piece, one 16×16 4-bit image a block, full resolution, depth 3, palette group of its piece
+  (colours 1 light, 2 highlight, 3 upper face, 4 lower face, 5 shade, 6 dark, 7 white). Sprites 4–7: the ghost, the
+  16×16 dotted-edge image, same group. Sprite positions are screen pixels: a cell at well column c, visible row r
+  is at (240 + 16c, 96 + 16r), a cell of the hidden row just above at y 80.
+- `GX_SPRFPOS`/`GX_SPRATTR` into the shadow table, `GX_SPRSHOW` once a frame. Hide with depth 0. No `GX_COLL`.
+  `mkasset.py sprites --table --full` writes a table whose entries are full resolution already.
 
 ### Screen layout (pixels; a cell is 16×16, the grid 40×30)
 
@@ -487,7 +502,8 @@ Each job has its own backdrop and song; overtime keeps job 10's.
 
 - `JOB01.SID` … `JOB10.SID`: two-SID PSID tunes (SID B at `$D420`), NTSC, a play call each 1/60 s. The song data
   is `tools/stax_album.py`, played by `tools/sidtrack.py`, a two-SID tracker whose `play(song)` returns every frame's
-  register writes; the renders in [audio/songs/](audio/songs/) are those writes through two reSIDfp 8580s.
+  register writes; the renders in [audio/songs/](audio/songs/) are those writes through two reSIDfp 8580s. The card's
+  6510 sees SID B at `$D420` when the header names it, as it does here.
 - Unit B8 writes the real thing: `tools/mksid.py` turns a song into a compact data block, and `player/` a 6502 play
   routine for the card's 6510 that turns the block back into the same register writes. The test: run each PSID's
   play routine for its whole length (in the emulator's 6510 and SIDs, or a 6502 simulator with a SID register
@@ -497,52 +513,59 @@ Each job has its own backdrop and song; overtime keeps job 10's.
   filter "vocoder" (band-pass cutoff stepped a note); per-section filter ramps and LFOs; volume pumping on the beat;
   chord arpeggios at 1 or 2 frames a tone, or a tone a 16th; vibrato; pulse-width modulation; swing; echo voices;
   and drum kits as per-frame waveform and pitch recipes.
-- The play routine runs on the card's 6510 at about 1 MHz: about 17,000 cycles a frame. Precompute what can be
-  (frequency tables, LFO tables, envelope tables) in `mksid.py`, and measure the worst frame.
-- The chips' model is a jumper on the card. The renders assume 8580s; on 6581s the filter sounds different.
+- The play routine runs on the card's 6510 at a C64's speed (NTSC, about 1.02 MHz): about 17,000 cycles a frame.
+  Precompute what can be (frequency tables, LFO tables, envelope tables) in `mksid.py`, and measure the worst frame.
+- **The chips' model:** the card sets the SIDs' model for each tune from the `.sid` header (the flags word's SID
+  model bits, for both chips). `mksid.py` marks every tune as written for the 8580, the chip the renders use.
 
 ## Sound
 
-OODOS splits the sound card into parts a program claims with function 82: the **6510 and SIDs** (`SC_6510`), the
-**stream** (`SC_STREAM`) and the **ES5503** (`SC_DOC`). The game uses the first for music and the third for effects.
+The sound card is revision 3, a device (Technical Reference chapter 7, Programmer's Guide chapter 8, "Sound"): two
+SIDs, its own 6510 for `.sid` tunes, an ES5503 for samples and a store of 2–8 MB, run by its firmware. The game never
+writes the card's registers; it asks OODOS through function 82 and the linked library, and once a tune or an effect
+starts, the card plays it at no cost to the 65C02.
 
-- **Music:** read `JOBnn.SID` into a buffer, then `SID_PARSE`, `SID_PLAN`, `SID_PLAY` (library module `sid.s`;
-  `SID_PLAY` claims the 6510 itself). The 6510 plays it with no CPU time from the game. Call `PB_BEGIN` with
-  `PB_SID` after it starts. A new job: `SID_STOP`, then the next tune.
-- **Mailbox flood:** a SID player sends a mailbox byte a play call, which would fill the event queue and lose keys.
-  Right after `FT_OPEN`, set `ES_NOQUEUE` in `EV_SFLAGS` (+115).
-- **Pause, resume, volume:** `PB_PAUSE`, `PB_RESUME` (the 6510 held where it is), `PB_VOLUME` for the setting.
-  `SID_STOP` on game over and exit.
-- **Effects on the ES5503.** OOLIB has no effects player: the game owns the chip and writes its oscillators from the
-  main CPU.
-  1. **Claim** with `SN_CLAIM` and `SC_DOC`. Refused without a revision 2 sound card or while another program or
-     RSX holds it: then run without effects.
-  2. **Load** `STAX.WAV` once with `SN_WAVE` (8-bit samples by DMA into the 128 KB wave RAM). `tools/mkwaves.py`
-     (unit B9) lays the sixteen samples out in the power-of-two tables the chip reads, on matching boundaries (check
-     Technical Reference chapter 7, "Revision 2", for the rule), and writes `src/waves.inc`: each effect's address,
-     table size, frequency and volume.
-  3. **Play** an effect by writing one oscillator's registers through `DOCCTL`, `DOCDATA`, `DOCADDR` and `DOCBANK`:
-     wave address and table size, frequency, volume, then its control register in **one-shot** mode, so it stops at
-     the sample's end.
-  4. **Release** with `SN_RELEASE` on exit.
+- **Music:** read `JOBnn.SID` into the load buffer, then `SID_PARSE`, `SID_PLAN`, `SID_PLAY` (library module
+  `sid.s`). `SID_PLAY` claims the card's tune player (`SC_TUNE`), loads the file into tune slot 0 and plays its song
+  until stopped. A two-SID tune takes both SIDs. Call `PB_BEGIN` with `PB_SID` once it starts. A new job: `SID_STOP`
+  (which also gives the player back), then the next tune.
+- **Pause and resume:** `PB_PAUSE` and `PB_RESUME` (the tune held where it is, its chips silent). `SID_STOP` on game
+  over and exit.
+- **Volumes:** the settings' MUSIC VOL sets `SN_MIX` for source 0 (tunes), 0–10 mapped onto 0–255; the effects keep
+  source 2 at 255. Don't use `PB_VOLUME` or `SN_VOLUME`: they set the master volume, effects included. MUSIC OFF
+  stops the tune; EFFECTS OFF plays none.
+- **The sound bank** for the effects. None of it needs a claim.
+  1. **Load** at startup (the warm boot empties the card's store, so every run loads it): `DM_LOAD` `STAX.SFX` to
+     physical `$90000` (two calls: one loads at most 64 KB), then `SN_SAMPLE` for each of the sixteen samples (8-bit unsigned at 20,000 Hz, no loop; flags 0, so
+     a `$00` byte is made `$01` by the card) and one `SN_EFFECTS` for the effect table. `tools/mkbank.py` (unit B9)
+     writes `STAX.SFX` (a small header giving each sample's offset and length, then the samples, then the table) and
+     `src/sfx.inc` (each effect's number and its priority).
+  2. **The effect table** has one sample effect a kind (EFFECT_DEF kind 1, 11 bytes: the sample's slot, rate 0 for
+     its own, one-shot, attack 0, hold 0 to the sample's end, release a few ms), effects 0–15 in the order below.
+  3. **Play** with `SN_EFFECT`: the effect, the volume (255), the pan (128), a priority 0–3, no pitch offset, chip 2
+     (the ES5503: a two-SID tune holds both SIDs). The card hands out a voice; when every voice is busy it takes one
+     of a lower priority (`SK_VOICE_STOLEN`) and never one of a higher. The game's priorities: line stop 3; quad,
+     T-spin and new job 2; clears, lock, hard drop, count and go 1; rotate, hold, move and the menu's 0. At most one
+     new effect a frame from the main loop, the highest first.
+  4. A refused `SN_EFFECT` (`SN_REFUSED`, `SN_BUSY`) is dropped: an effect is never worth a wait.
 - **Effects:** move, rotate, hold, hard drop, lock, single, double, triple, quad, T-spin, new job, line stop, count,
   go, menu move, menu select ([audio/sfx/](audio/sfx/), made by `tools/stax_sfx.py`: 8-bit unsigned at 20,000 Hz,
-  every byte 1–255, since a 0 byte halts an oscillator; 112 KB in all). The countdown is "count" three times and
-  "go". Each kind has its own oscillator (the chip has 32) so effects never cut each other off. At most one new
-  effect a frame, from the main loop, highest priority first: line stop > quad/T-spin > new job > clears > lock >
-  hard drop > rotate > hold > move.
-- **Don'ts:** no `SN_DOCHOOK` in v1; don't program the 6510 for effects; don't use the stream (it can't run with the
-  ES5503); don't use the music library (`MU_*`), which claims the 6510 too.
-- **Read first:** `emulator/test/host/test_oodos_sound.cpp` and `test_oodos_pb.cpp` claim the chip, load wave RAM
-  and set the hook.
+  112 KB in all). The countdown is "count" three times and "go".
+- **The card's events** come through the input queue as `EK_SOUND` (see Reading input). `SK_TUNE_ENDED`,
+  `SK_TUNE_STALL` or `SK_TUNE_JAM` on a song: start it again once; a second failure leaves the job silent. The
+  voice events need nothing.
+- **Don'ts:** no stream and no `MU_*` music (the game has no use for them); no SID effects (a two-SID tune holds
+  both chips); no `SN_BEEP` or BEL during play.
+- **Read first:** `emulator/test/host/test_oodos_sound.cpp`, `test_oodos_pb.cpp` and `test_sound_bank.cpp`.
 
 ## Files
 
-- `STAX.OGX` by `GX_ASSET` at startup; the `.SCR` screens by `DM_LOAD`/`DM_VWRITE`; the `.SID` and
-  `STAX.WAV` by ordinary file reads (or `DM_LOAD` for speed) into a buffer outside `$4000–$7FFF`, then
-  `SID_PLAY` / `SN_WAVE`.
+- `STAX.OGX` by `GX_ASSET` at startup; the `.SCR` screens by `DM_LOAD`/`DM_VWRITE`; a `.SID` file by ordinary
+  file reads (or `DM_LOAD`) into the tune buffer, outside `$4000–$7FFF`, then `SID_PLAY`; `STAX.SFX` by `DM_LOAD` to
+  physical `$90000`, then `SN_SAMPLE` and `SN_EFFECTS`. The card loads from physical addresses: below `$C000` a
+  `.COM`'s CPU address is its physical one.
 - Missing or bad `STAX.OGX` or `TITLE.SCR`: restore the console, print one line with function 9, exit. A missing
-  backdrop: a plain `$111` screen. A missing `.SID` or `.WAV`: no music or no effects.
+  backdrop: a plain `$111` screen. A missing `.SID` or `.SFX`: no music or no effects.
 - `HISCORE.DAT` (the top score, BCD) and `SETTINGS.DAT` (one record), read at startup, written on change.
 
 ## Testing and acceptance
@@ -587,7 +610,7 @@ sim65; decide in B3 after reading `emulator/test/host/`).
   the panels and the well's frame must match exactly (they are drawn by the same code); a cell in the well must be
   the block design. A test that compares nothing fails.
 - **Required:** title shown; a game starts with its job card; hold right and the piece reaches the wall (the sprite
-  table); hard drop and the well's pixels; pause blanks the well; Q returns to `A>`; `STAX.OGX` missing gives
+  table, at full resolution: SPRCTL on and the entries' FULL bit set); hard drop and the well's pixels; pause blanks the well; Q returns to `A>`; `STAX.OGX` missing gives
   the error line and a clean `A>`; and `STAX /T`, a built-in replay through the real program that prints the
   final score and the state's checksum, against golden values.
 
@@ -601,7 +624,7 @@ sim65; decide in B3 after reading `emulator/test/host/`).
 - [ ] The joystick on controller 1 plays the game.
 - [ ] Ghost and hard drop always agree; a piece slides along the floor for 15 resets, then locks.
 - [ ] Music pauses with the game and stops on exit; no key is lost while it plays.
-- [ ] Effects play on a revision 2 sound card; the game runs without one.
+- [ ] Effects play over the music, a quad's never cut off by a move's; the game runs silent without a sound card.
 - [ ] High score and settings survive a restart.
 
 ## Open questions for the owner
@@ -609,5 +632,3 @@ sim65; decide in B3 after reading `emulator/test/host/`).
 - Ten backdrops plus the title are about 6.6 MB on the drive. Fine, or should backdrops share one file per two jobs?
 - Should the job card show the backdrop at full brightness? That needs a second file per job (another 6 MB) or a
   second load during the card.
-- The renders assume 8580 SIDs. Which chips will the board have?
-- When will `feat/video-640` merge? Until then the game builds against that branch.

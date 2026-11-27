@@ -1,7 +1,7 @@
 {
-  "task": "One Off Stax 1.0: STAX.COM, a falling-block game for the OO-1 on OODOS 0.12 (direct 640, double buffered; ten jobs, each with its own backdrop and two-SID song; ES5503 effects), built from spec.md in PLAN.md's units B0-B11",
+  "task": "One Off Stax 1.0: STAX.COM, a falling-block game for the OO-1 on OODOS 0.18 (direct 640, double buffered, full-resolution sprites; ten jobs, each with its own backdrop and two-SID song on the card's tune player; effects from the sound card's bank), built from spec.md in PLAN.md's units B0-B11",
   "tier": "campaign",
-  "why": "new repo and a whole program over twelve units and weeks; depends on the OO-1 repo's unmerged feat/video-640; several artifacts (COM, OGX, SCR, ten SIDs, WAV, card image); each unit is undeployed (verified in the emulator, ships nothing to a runtime)",
+  "why": "new repo and a whole program over twelve units and weeks; built against the OO-1 repo's main, whose interfaces change freely before 1.0; several artifacts (COM, OGX, SCR, ten SIDs, SFX, card image); each unit is undeployed (verified in the emulator, ships nothing to a runtime)",
   "required_phases": [
     "survey",
     "intake",
@@ -20,7 +20,7 @@
   ],
   "evidence": {
     "survey": {
-      "text": "OO-1 repo surveyed at feat/video-640 8bf169f1 (OODOS 0.12, OOLIB interface 13): hw/video640.md (types 6/7, the owner's decisions, costs as built), Technical Reference ch. 6 and 7, Programmer's Guide ch. 8 (GB_DIRECT, GX_FLIP, GX_BCOPY within one bitmap, GX_FONT 8x16, GX_ASSET's limit, DM_VFILLW, the 1.5 MB program area), two-SID PSID support (SID B at D420/D500, chips' model a jumper), AGENTS.md rules, mkasset combine/direct640. Patterns: ../../ooamp (separate repo built against ../6502), rebalancer (spec/PLAN/mockups/.sdlc layout), the sdlc skill 1.2.1. Owner's answers 2026-11-20 (reference/). Mockups, ten backdrops, ten songs and sixteen effects made and approved by the owner; all regenerate byte-identically from tools/mkreference.py. Not yet checked: the build itself (B0), DM_VCOPY's step parameters, GX_VALLOC's alignment, ES5503 table placement rule.",
+      "text": "OO-1 repo surveyed at feat/video-640 8bf169f1 (OODOS 0.12, OOLIB interface 13): hw/video640.md (types 6/7, the owner's decisions, costs as built), Technical Reference ch. 6 and 7, Programmer's Guide ch. 8 (GB_DIRECT, GX_FLIP, GX_BCOPY within one bitmap, GX_FONT 8x16, GX_ASSET's limit, DM_VFILLW, the 1.5 MB program area), two-SID PSID support (SID B at D420/D500, chips' model a jumper), AGENTS.md rules, mkasset combine/direct640. Patterns: ../../ooamp (separate repo built against ../6502), rebalancer (spec/PLAN/mockups/.sdlc layout), the sdlc skill 1.2.1. Owner's answers 2026-11-20 (reference/). Mockups, ten backdrops, ten songs and sixteen effects made and approved by the owner; all regenerate byte-identically from tools/mkreference.py. Not yet checked: the build itself (B0), DM_VCOPY's step parameters, GX_VALLOC's alignment, ES5503 table placement rule. Resurveyed 2026-11-26 at main a2451bf2 (OODOS 0.18, OOLIB interface 18): feat/video-640 merged; full-resolution sprites (hw/sprites640.md: SPRCTL FULL, GX_SPRFULL, GX_SPRFPOS, mkasset sprites --full) adopted, blocks redrawn 16x16; sound card revision 3 (Tech Ref ch. 7, Programmer's Guide ch. 8 'Sound'): SC_DOC/SN_WAVE/SC_6510/EV_SFLAGS gone, effects moved to the card's sound bank (SN_SAMPLE, SN_EFFECTS, SN_EFFECT), music on the tune player (SC_TUNE via SID_PLAY), SID model from the PSID header; no interface version gate before 1.0 (AGENTS.md); function 78's random source for the seed; banks 9-B the program's RAM for the bank's load.",
       "at": "2026-11-20T22:37:16Z"
     }
   },

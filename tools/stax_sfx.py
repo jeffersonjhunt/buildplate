@@ -1,6 +1,6 @@
-"""One Off Stax: sound effects as ES5503 wave RAM samples.
+"""One Off Stax: sound effects, samples for the sound card's bank (played on its ES5503).
 
-8-bit unsigned, 1..255 (a 0 byte halts the oscillator, so it only ends a sample),
+8-bit unsigned, 1..255 (a 0 byte would halt the ES5503's oscillator; the card's SN_SAMPLE makes any 0 a 1 anyway),
 20,000 Hz. Each effect is synthesised from numbers, with a shop-floor flavour:
 servos, presses, print heads.
 """
@@ -229,7 +229,7 @@ EFFECTS = [
 
 
 def to_doc(x):
-    """Normalise to 8-bit unsigned 1..255, centre 128, and end with the 0 that halts the oscillator."""
+    """Normalise to 8-bit unsigned 1..255, centre 128, with a 0 after the end (mkreference.py drops it for the WAVs)."""
     x = x / (np.abs(x).max() + 1e-9) * 0.95
     u = np.clip(np.round(x * 127 + 128), 1, 255).astype(np.uint8)
     return np.concatenate([u, [0]]).astype(np.uint8)
@@ -263,6 +263,6 @@ if __name__ == "__main__":
     reel = np.concatenate([reel, np.zeros(int(0.4 * SR))])
     save_wav8(OUT / "sfx-reel.wav", np.clip(np.round(reel * 127 + 128), 1, 255).astype(np.uint8))
     total = len(blob)
-    print(f"wave RAM: {total} bytes of 131072 ({total / 1310.72:.0f}%)")
+    print(f"samples: {total} bytes")
     for (name, off, ln), (_, at) in zip(table, marks):
         print(f"{at:6.2f}s  {name:12s} offset ${off:05X}  {ln:6d} bytes  {ln / SR * 1000:5.0f} ms")
