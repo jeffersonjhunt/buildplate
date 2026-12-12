@@ -614,7 +614,7 @@ def scr_pause(bg):
             text(img, PF_X * C + 4, y, ">", AMBER)
     left(img, hold=None)
     right(img, nxt=())
-    footer(img, "ESC RESUME   Q QUIT TO A>")
+    footer(img, "ESC RESUME   Q QUIT")
     return img
 
 
@@ -635,7 +635,7 @@ def scr_gameover(bg):
     text(img, 236, 266, "LAYERS", DIM)
     text(img, 404 - tw("117"), 266, "117", BONE)
     stamp(img, 206, 288, "NEW HI SHIFT", angle=3)
-    footer(img, "R RESTART   Q QUIT TO A>")
+    footer(img, "R RESTART   Q QUIT")
     return img
 
 

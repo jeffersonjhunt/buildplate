@@ -1,8 +1,8 @@
 # One Off Stax
 
-A falling-block puzzle game for the OO-1 microcomputer: a W65C02S running OODOS, with a 640×480 direct-colour
-screen, two SIDs and an ES5503. Ten jobs, each with its own backdrop and song, getting faster, then endless
-overtime. Tagline: STACK FAST.
+A falling-block puzzle game for the OO-2: a W65C816S at 10.23 MHz running OODOS 2.x, with a 640×480 direct-colour
+screen, full-resolution sprites, two SIDs and an ES5503. Ten jobs, each with its own backdrop and song, getting
+faster, then endless overtime. Tagline: STACK FAST. Written in C with the OO-2 SDK.
 
 **Status:** specified, not yet built. Everything here is the input for building it.
 
@@ -15,6 +15,6 @@ overtime. Tagline: STACK FAST.
 | [art/](art/) | the ten backdrops and the title's |
 | [audio/](audio/) | the ten songs (reference renders) and the sixteen effects |
 | [tools/](tools/) | the scripts that made all of it |
-| [reference/](reference/) | the owner's answers and pointers into the OO-1 repo |
+| [reference/](reference/) | the owner's answers and pointers into the OOCS repos |
 
-Builds against the OO-1 repo's `main` (`../../6502`): OODOS 0.18, OOLIB interface 18.
+Builds with the **OO-2 SDK 0.1.0** (`make OO2SDK=/path/to/oo2-sdk-0.1.0-<platform>`), on OODOS 2.7's card.

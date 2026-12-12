@@ -1,6 +1,6 @@
 """One Off Stax: sound effects, samples for the sound card's bank (played on its ES5503).
 
-8-bit unsigned, 1..255 (a 0 byte would halt the ES5503's oscillator; the card's SN_SAMPLE makes any 0 a 1 anyway),
+8-bit unsigned, 1..255 (a 0 byte would halt the ES5503's oscillator; the card's SAMPLE_LOAD makes any 0 a 1 anyway),
 20,000 Hz. Each effect is synthesised from numbers, with a shop-floor flavour:
 servos, presses, print heads.
 """

@@ -1,4 +1,4 @@
-"""One Off Stax: title/background music, an original tune for the OO-1's two SIDs.
+"""One Off Stax: title/background music, an original tune for the sound card's two SIDs.
 
 A small tracker writes SID registers once a frame (60 Hz, NTSC, as a .sid's play
 routine would), and two reSIDfp 8580s render them, SID A left and SID B right.
