@@ -1,35 +1,51 @@
-# STAX, unit B1, driven by oo2-test as a person would use it: the console and the USB keyboard.
+# STAX, unit B2: the video foundation. The play screen's static parts (header, panels, well, footer) are drawn
+# and shown; the test checks pixels at known points, then runs the B1 input checks.
 #
-# The game opens the display and the keyboard and runs its frame loop, printing a debug line each frame:
-# "stax: f<N> held=<HEX> pressed=<HEX>". The test presses and releases keys with `key down`/`key up`, reading the
-# expected masks on COM1 between each, matching the masks' substring (not the frame number, which the headless
-# emulator does not pin). The masks are the actions' bits (docs/B1-plan.md's table): left 0x01, right 0x02, down
-# 0x04, rotate cw 0x08, rotate ccw 0x10, hard drop 0x20, hold 0x40, pause 0x80, quit 0x100.
-#
-# Each key is pressed (`key down`), its down frame read (held and pressed both set), then released (`key up`) and
-# a short sleep lets the USB card deliver the release, and the release frame read (held cleared). The sleep is
-# needed because the USB card paces key delivery (one change per poll cycle) and a release queued while the
-# machine is halted is delivered on the next poll after the machine resumes.
+# Pixel checks (RGB444, three hex digits $RGB):
+#   header bg (16,16) = 111
+#   header line (16,31) = 443
+#   well playfield (248,104) = 211
+#   grid dot (255,111) = 322
+#   footer bg (16,464) = 111
+#   footer line (16,448) = 443
+#   backdrop (10,200) = 111 (plain, until B7 loads the real ones)
+#   sliver cell (248,88) = 111
+#   HOLD panel bg (100,120) = 111
+#   SHIFT panel bg (100,250) = 111
+#   NEXT panel bg (500,150) = 111
+#   well frame (224,100) = 211
 fail stax: error
 wait SYSTEM:/>
 usb STAX\r
 wait stax: ready
 
-# right: a tap, pressed and released
+# Pixel checks: the static play screen
+pixel 16 16 111
+pixel 16 31 443
+pixel 248 104 211
+pixel 255 111 322
+pixel 16 464 111
+pixel 16 448 443
+pixel 10 200 111
+pixel 248 88 111
+pixel 100 120 111
+pixel 100 250 111
+pixel 500 150 111
+pixel 224 100 211
+
+# Input checks (from B1)
 key down right
 wait held=0002 pressed=0002
 key up right
 sleep 50
 wait held=0000 pressed=0000
 
-# left: a hold, the held mask keeps its bit while it is down
 key down left
 wait held=0001 pressed=0001
 key up left
 sleep 50
 wait held=0000 pressed=0000
 
-# rotate cw, hold, hard drop and pause: one press each
 key down x
 wait held=0008 pressed=0008
 key up x
@@ -51,7 +67,6 @@ key up p
 sleep 50
 wait held=0000 pressed=0000
 
-# end the game on the quit key
 key down esc
 wait held=0100 pressed=0100
 wait stax: ended
