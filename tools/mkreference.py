@@ -49,7 +49,7 @@ def job_card(bg, job):
     m.text(img, 176, 358, SONG_TITLES[job - 1].upper(), m.BONE, scale=3)
     m.text(img, 176, 394, BACKDROP_NAMES[job - 1], m.DIM)
     m.text(img, 176, 412, f"{SPEEDS[job - 1]} ROWS/S   10 LAYERS", m.DIM)
-    m.ooe_mark(img, 600 - m.mark_w(16), 356, 16, m.BONE)
+    m.plate(img, 600 - 24, 352, 24)
     return m.to444(img)
 
 

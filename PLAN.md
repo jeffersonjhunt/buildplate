@@ -17,7 +17,7 @@ platform is the OO-2 under OODOS 2.x, built with the OO-2 SDK (spec, "Rules of t
   errors stream and returns non-zero without one.
 - `test/stax.test`: an `oo2-test` script that boots the card, runs `STAX` and waits for the line; a second script
   that runs it with a data file missing and sees the error line.
-- `TRADEMARKS.md`, after the OOCS repos'.
+- Keep `TRADEMARKS.md` (it is there) current if the game comes to carry more of the livery.
 - **Done:** `make clean test` passes from a fresh clone with only the SDK installed.
 
 ## B1 — Frame and input

@@ -12,7 +12,7 @@ python3 -I tools/mkreference.py --songs   # and audio/songs/ (needs ffmpeg)
 | Script | Makes |
 | --- | --- |
 | `mkreference.py` | runs the others into the repo's folders; the job card |
-| `ooe_mock640.py` | the design: palette, the 5×7 face, the OOE mark, the blocks (`block_cells`, 16×16), panels, every screen, five backdrops, `to444` (RGB444 with 4×4 ordered dither) |
+| `ooe_mock640.py` | the design: palette, the 5×7 face, the livery's plate (`plate`, from `art/livery/`), the blocks (`block_cells`, 16×16), panels, every screen, five backdrops, `to444` (RGB444 with 4×4 ordered dither) |
 | `ooe_mock.py` | the first draft at 320×240; still the source of the glyphs, piece shapes, noise and dither helpers that `ooe_mock640.py` imports |
 | `stax_backdrops.py` | the other five backdrops (shipyard, ice planet, twin suns, neon city, black hole) |
 | `sidtrack.py` | the two-SID tracker: `play(song)` returns every 1/60 s frame's SID register writes; `render()` plays them through two reSIDfp 8580s |

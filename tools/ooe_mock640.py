@@ -104,6 +104,24 @@ def ooe_mark(img, x, y, h, col):
     return bx + ow - x
 
 
+LIVERY = Path(__file__).resolve().parent.parent / "art" / "livery"
+
+
+def plate(img, x, y, size):
+    """The OOCS livery's OO-2 plate, used as it is (livery/DESIGN.md): the retro 24 px icon, or the 48 px PNG.
+    Its edge pixels are blended over what is under them, then every pixel is taken to RGB444 exactly, so the
+    screen's dither never touches the plate. Returns its width."""
+    src = Image.open(LIVERY / f"oo2-{size}.png").convert("RGBA")
+    px = img.load()
+    for j in range(src.size[1]):
+        for i in range(src.size[0]):
+            r, g, b, a = src.getpixel((i, j))
+            if a:
+                u = px[x + i, y + j]
+                px[x + i, y + j] = q444(tuple(round((c * a + d * (255 - a)) / 255) for c, d in zip((r, g, b), u)))
+    return src.size[0]
+
+
 def mark_w(h):
     return ooe_mark(Image.new("RGB", (1, 1)), 0, 0, h, (0, 0, 0))
 
@@ -469,7 +487,7 @@ def header(img, hi="00184200"):
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W - 1, 31], fill=PANEL)
     d.line([0, 31, W - 1, 31], fill=LINE)
-    w = ooe_mark(img, 16, 8, 16, BONE)
+    w = plate(img, 16, 4, 24)
     text(img, 16 + w + 10, 9, NAME, BONE)
     text(img, W - 16 - tw("HI " + hi), 9, "HI", DIM)
     text(img, W - 16 - tw(hi), 9, hi, AMBER)
@@ -574,8 +592,7 @@ def scr_title(bg):
     d = ImageDraw.Draw(img)
     d.rounded_rectangle([96, 16, 543, 214], radius=10, fill=PANEL)
     d.rounded_rectangle([102, 22, 537, 208], radius=8, outline=LINE)
-    mw = mark_w(40)
-    ooe_mark(img, (W - mw) // 2, 34, 40, BONE)
+    plate(img, (W - 48) // 2, 30, 48)
     text(img, (W - tw("ONE OFF", 3)) // 2, 88, "ONE OFF", BONE, scale=3)
     text(img, (W - tw("STAX", 8)) // 2, 116, "STAX", AMBER, scale=8, shadow=ORANGE)
     stamp(img, 338, 166, "STACK FAST")

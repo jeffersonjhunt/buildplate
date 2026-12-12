@@ -49,7 +49,7 @@ OODOS doesn't offer, stop and ask the owner rather than reaching for the hardwar
   included.
 - **Files** are OODOS's, by OODOS's paths (`SYSTEM:/...`); the C library's `fopen` works too.
 - **No Digital Research, Microsoft or IBM text or code** anywhere in the program or its comments. The OOE and OOCS
-  names and logos are One Off Endeavors, LLC's trademarks: carry a `TRADEMARKS.md` as the OOCS repos do.
+  names and logos are One Off Endeavors, LLC's trademarks: [TRADEMARKS.md](TRADEMARKS.md) says so, as the OOCS repos' do.
 
 ## Deliverables
 
@@ -382,7 +382,8 @@ A 640 × ≤ 180 RGB444 picture, `art/ui-sheet.png`, drawn by `tools/mkuisheet.p
 - the seven block cells, a grey block, the flash cell, the empty well cell and the hidden-sliver cell, 16×16 each;
 - the empty well row (160×16) for clears and pause;
 - the panels' rounded corners (8×8, the four of each colour used);
-- the OOE mark at its two sizes (40 and 16 px tall), ONE OFF at 3×, STAX at 8× with its shadow, ONE OFF STAX at 2× for
+- the OOCS livery's OO-2 plate at its two sizes (the 48 px PNG and the 24 px retro icon), ONE OFF at 3×, STAX at 8×
+  with its shadow, ONE OFF STAX at 2× for
   the header, and the two stamps (STACK FAST, NEW HI SHIFT).
 
 ### Blocks and sprites
@@ -402,7 +403,7 @@ A 640 × ≤ 180 RGB444 picture, `art/ui-sheet.png`, drawn by `tools/mkuisheet.p
 
 | Part | Where | Contents |
 | --- | --- | --- |
-| Header | y 0–31 | OOE mark, ONE OFF STAX, HI and the high score |
+| Header | y 0–31 | the OO-2 plate (24 px), ONE OFF STAX, HI and the high score |
 | Well | frame (224,64)–(415,431); playfield (240,96)–(399,415); sliver y 80–95 | 10 × 20 cells; the sliver shows the hidden row just above |
 | HOLD | (32,80)–(207,159) | the held piece |
 | SHIFT | (32,176)–(207,367) | OUTPUT (score), JOB, LAYERS (lines) |
@@ -430,7 +431,7 @@ pixel for pixel, with its coordinates and colours.
 
 | Screen | Contents |
 | --- | --- |
-| Title | `TITLE.SCR` (the grid horizon at full brightness), the title plate: OOE mark, ONE OFF, STAX, the STACK FAST stamp; menu START JOB, JOB 01–10, SETTINGS, QUIT; HI SHIFT |
+| Title | `TITLE.SCR` (the grid horizon at full brightness), the title plate: the OO-2 plate (48 px), ONE OFF, STAX, the STACK FAST stamp; menu START JOB, JOB 01–10, SETTINGS, QUIT; HI SHIFT |
 | Job card | the job's backdrop with a band (y 340–431): JOB and its number, the song's title, the backdrop's name, the speed; 120 frames, any key skips |
 | Countdown | 3-2-1 over the well, 60 frames each; also after resume |
 | Pause (LINE HOLD) | as Drawing rules; RESUME, RESTART, SETTINGS, QUIT |
@@ -441,8 +442,11 @@ pixel for pixel, with its coordinates and colours.
 
 - **The name:** One Off Stax. STAX is said "stacks"; ONE OFF is the maker's name, the same as the One Off machines'. The title
   sets ONE OFF small over a big amber STAX; the header spells it out at text size.
-- **OOE brand:** the OOE mark (two rounded-square Os and three bars) from the logo; colours
-  from the OOE site, rounded to 12 bits; the red rubber stamp from the OO-1 boot splash's VINTAGE FAST, used only for the
+- **The OOCS livery:** the OO-2 plate from oocs's `livery/`, used as it is (`livery/DESIGN.md`): the 48 px PNG on the
+  title, the 24 px retro icon in the header and on the job card, copied into [art/livery/](art/livery/); its pixels
+  taken to RGB444 exactly, never redrawn, recoloured or scaled. It is all rights reserved, carried here as a One Off
+  project's own ([TRADEMARKS.md](TRADEMARKS.md)).
+- **Colours:** the UI's from the OOE site, rounded to 12 bits; the red rubber stamp from the OO-1 boot splash's VINTAGE FAST, used only for the
   tagline and NEW HI SHIFT.
 - **Mid-80s:** one monoline face with cut corners, all caps; thin rounded 1-pixel frames with the label cut into the
   top edge; 4×4 ordered dither instead of smooth gradients; nothing anti-aliased.
@@ -476,7 +480,7 @@ Each job has its own backdrop and song; overtime keeps job 10's.
   it and flip. Start the new song. During the card, draw the play screen (the backdrop, panels, well, HUD, previews)
   on the other screen; when the card ends, flip to it and copy it back over the card's screen, so both are the play
   screen again. Then the countdown. Measure the load in B7.
-- Ten `.SCR` files and the title's are about 6.6 MB in the bundle.
+- Ten `.SCR` files and the title's are 11 × 614,400 bytes, about 6.6 MB, in the bundle (settled: fine).
 
 ### Songs
 
@@ -602,11 +606,9 @@ each and a total (`staxtest: 214 passed, 0 failed`); `test/engine.test` runs it 
 
 ## Open questions for the owner
 
-- Ten backdrops plus the title are about 6.6 MB in the bundle. Fine on the card, or should backdrops share one file
-  per two jobs?
-- Should the job card show the backdrop at full brightness? That needs a second file per job (another 6 MB) or a
+- Should the job card show the backdrop at full brightness? That needs a second file per job (another 6.6 MB) or a
   `VOP_BLIT` pass; the dim could also be done on the card from one full-brightness file if a later card command
   offers it.
-- The title and header draw the OOE mark from the mockup code. The OOCS livery (`livery/DESIGN.md`) asks that its
-  files be used as they are, not redrawn: should the game carry the livery's artwork (an OO-2 plate, say) or keep
-  its own OOE mark?
+
+Settled (2026-12-11): the backdrops' 6.6 MB in the bundle is fine; the game carries the OOCS livery's OO-2 plate in
+place of its own OOE mark.
