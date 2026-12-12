@@ -60,7 +60,7 @@ OODOS doesn't offer, stop and ask the owner rather than reaching for the hardwar
 | `STAX.SPR` | `tools/mkuisheet.py` | the sixteen 16×16 4-bit sprite images (eight used), each on a 256-byte boundary, for an I4 image surface |
 | `STAX.FNT` | `tools/mkuisheet.py` | the game's face as a 256-character 8×16 font, 4,096 bytes, for `VOP_TEXT` |
 | `src/sheet.h` | `tools/mkuisheet.py` | the sheet's coordinates and the sprite images' offsets |
-| `TITLE.SCR`, `BG01.SCR` … `BG10.SCR` | `tools/mkscreens.py` | raw 640×480 RGB444 screens (614,400 bytes): the title's, and each job's at play brightness |
+| `TITLE.SCR`, `CARD01.SCR` … `CARD10.SCR`, `BG01.SCR` … `BG10.SCR` | `tools/mkscreens.py` | raw 640×480 RGB444 screens (614,400 bytes): the title's, each job's at full brightness for its job card, and at play brightness |
 | `JOB01.SID` … `JOB10.SID` | `tools/mksid.py` + `player/` | two-SID PSID tunes, one per job |
 | `STAX.SFX` | `tools/mkbank.py` | the sound bank: the sixteen samples and the effect table, with a small index |
 | `HISCORE.DAT`, `SETTINGS.DAT` | the game | in the bundle; absent means defaults |
@@ -348,7 +348,7 @@ the card's own commands (`vid_draw`): the game writes no pixel itself.
 | Surface | Format, size | Loaded from |
 | --- | --- | --- |
 | Screen A, screen B | RGB444, 640×480 (600 KB each) | drawn |
-| Backdrop | RGB444, 640×480 | the job's `BGnn.SCR`, or `TITLE.SCR`, by `vid_fload` |
+| Backdrop | RGB444, 640×480 | `TITLE.SCR`, the job's `CARDnn.SCR`, then its `BGnn.SCR`, by `vid_fload` |
 | UI sheet | RGB444, 640 × ≤ 180 | `STAX.UI` by `vid_fload` |
 | Font | as `VOP_TEXT` takes it: 4,096 bytes | `STAX.FNT` by `vid_fload` |
 | Sprite images | I4, 16 images on 256-byte boundaries | `STAX.SPR` by `vid_fload` |
@@ -473,14 +473,18 @@ Each job has its own backdrop and song; overtime keeps job 10's.
 
 - Masters are `art/backdrops/*.png`, 640×480 RGB444 with 4×4 ordered dither, drawn by `tools/ooe_mock640.py` and
   `tools/stax_backdrops.py` (seeded, so they rebuild the same). The build (`tools/mkscreens.py`, unit B7) writes each
-  job's at play brightness (75%) as `BGnn.SCR`, and the grid horizon at full brightness as `TITLE.SCR`: raw
+  job's at full brightness as `CARDnn.SCR` (for its job card) and at play brightness (75%) as `BGnn.SCR`, and the
+  grid horizon at full brightness as `TITLE.SCR`: raw
   RGB444 words, row after row, no header, as `vid_fload` puts them into a 640×480 RGB444 surface.
-- **Job change:** the last line of a job clears; gravity stops. `vid_fload` the new `BGnn.SCR` into the backdrop
+- **The job card shows the backdrop at full brightness;** play shows it dimmed to 75%. The card's commands can't
+  dim a picture, so each job has both files.
+- **Job change:** the last line of a job clears; gravity stops. `vid_fload` the new `CARDnn.SCR` into the backdrop
   surface (the old picture stays up meanwhile), `VOP_COPY` it whole to the back screen, draw the job card's band on
-  it and flip. Start the new song. During the card, draw the play screen (the backdrop, panels, well, HUD, previews)
-  on the other screen; when the card ends, flip to it and copy it back over the card's screen, so both are the play
-  screen again. Then the countdown. Measure the load in B7.
-- Ten `.SCR` files and the title's are 11 × 614,400 bytes, about 6.6 MB, in the bundle (settled: fine).
+  it and flip. Start the new song. While the card shows, `vid_fload` the job's `BGnn.SCR` into the backdrop surface,
+  then draw the play screen (the dimmed backdrop, panels, well, HUD, previews) on the other screen. The card stays
+  up its 120 frames, or until a key once the play screen is ready; then flip to it and copy it back over the card's
+  screen, so both are the play screen again. Then the countdown. Measure both loads in B7.
+- The title's screen, ten cards and ten backdrops are 21 × 614,400 bytes, about 12.9 MB, in the bundle.
 
 ### Songs
 
@@ -606,9 +610,5 @@ each and a total (`staxtest: 214 passed, 0 failed`); `test/engine.test` runs it 
 
 ## Open questions for the owner
 
-- Should the job card show the backdrop at full brightness? That needs a second file per job (another 6.6 MB) or a
-  `VOP_BLIT` pass; the dim could also be done on the card from one full-brightness file if a later card command
-  offers it.
-
-Settled (2026-12-11): the backdrops' 6.6 MB in the bundle is fine; the game carries the OOCS livery's OO-2 plate in
-place of its own OOE mark.
+None open. Settled (2026-12-11): the backdrops' size in the bundle is fine; the game carries the OOCS livery's OO-2
+plate in place of its own OOE mark; the job card shows the backdrop at full brightness, from a second file per job.

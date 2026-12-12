@@ -23,4 +23,4 @@ Things the mockups show that a reader might miss:
 
 - A block is a 16×16 design drawn one to one, the same for the falling piece (full-resolution sprites) and locked cells.
 - Text is one 5×7 face drawn 2× in 16×16 cells (5× and 4× for the job number and the title's name).
-- The backdrop shows only between the panels, dimmed to 75%; the job card shows each one before its job.
+- The backdrop shows only between the panels, dimmed to 75%; the job card shows each one at full brightness before its job.

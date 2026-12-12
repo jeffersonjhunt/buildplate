@@ -67,7 +67,8 @@ platform is the OO-2 under OODOS 2.x, built with the OO-2 SDK (spec, "Rules of t
 
 ## B7 — Backdrops and jobs
 
-- `tools/mkscreens.py`: `TITLE.SCR` and `BG01.SCR`–`BG10.SCR` from `art/backdrops/` (75% for play), raw RGB444.
+- `tools/mkscreens.py`: `TITLE.SCR`, `CARD01.SCR`–`CARD10.SCR` (full brightness, for the job cards) and
+  `BG01.SCR`–`BG10.SCR` (75%, for play) from `art/backdrops/`, raw RGB444.
   The backdrop surface, the job change and the job card as the spec orders them; the title screen.
 - **Measure** a backdrop's `vid_fload` time.
 - **Done:** a test plays through a job change and checks the card's band over the new backdrop, then the play screen
