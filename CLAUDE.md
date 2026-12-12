@@ -6,25 +6,26 @@ spec, then oocs's `docs/oo2-development.md` and the OODOS 2.x Programmer's Guide
 
 ## Where things are
 
-- **This repo:** `games/stax` in the workspace (`/home/codemonkey/workspace/games/stax` in the
-  container, `/Users/jhunt/Source/Edda/games/stax` on the Mac). Origin: the Gitea server,
+- **This repo:** `stax` in the workspace (`/home/codemonkey/workspace/stax` in the container,
+  `/Users/jhunt/Source/Edda/games/stax` on the Mac). Origin: the Gitea server,
   `ssh://git@git.tworivers:2222/jeffersonjhunt/stax.git` (web <https://git.tworivers:9443>). GitHub and
   CodeCommit are only ever mirrors, never the origin.
 - **The OO-2 SDK** is the toolchain: oocc (`cl65 -t oodos`), `os.h` and `os.lib`, the emulator and the
   `oo2-mkcard`, `oo2-run` and `oo2-test` tools, in one download (oocs `docs/oo2-development.md`). The Makefile names
   it by `OO2SDK` and calls its tools by full path; the version is pinned in the README. Build nothing from the OOCS
-  repos' sources.
-- **The OOCS repos** beside this one in the workspace (`../../oocs`, `../../oodos`, `../../oo-2`, `../../oocc`,
-  `../../ooe-6502`) are for reading: oodos's `docs/oodos2-programmers-guide/` and `test/oo2/progs/`, oo-2's
-  `hw/design.md` ("Video", "Sound"), oocc's `doc/oodos.md`, oocs's `examples/starter`. Read them at their `main`
-  (fetch first). Never commit to them from here.
+  repos' sources. Where it is, how to get it, and the `OO2SDK` convention: [docs/BUILD.md](docs/BUILD.md).
+- **The OOCS repos** beside this one in the workspace (`../oocs`, `../oodos`, `../oo-2`, `../oocc`, `../ooe-6502`)
+  are for reading: oodos's `docs/oodos2-programmers-guide/` and `test/oo2/progs/`, oo-2's `hw/design.md` ("Video",
+  "Sound"), oocc's `doc/oodos.md`, oocs's `examples/starter`. Read them at their `main` (fetch first). Never commit
+  to them from here.
 - **The model to copy:** oocs's `examples/starter` (its Makefile and `oo2-test` script).
 - **If the game needs something OODOS doesn't have,** write a request (what, why, what the game does without it),
   put it in `reference/`, and stop for the owner. Don't patch an OOCS repo from this one.
 
 ## How to work
 
-- **One worktree a unit:** `games/stax.worktrees/<unit>` on a branch `feat/<unit>` (`feat/b0-scaffold`, ...).
+- **One worktree a unit:** `stax.worktrees/<unit>` (a sibling of this repo, at
+  `/home/codemonkey/workspace/stax.worktrees/<unit>`) on a branch `feat/<unit>` (`feat/b0-scaffold`, ...).
   Never work on `main`. The owner merges.
 - **Generated assets are made by `tools/`,** never edited by hand: change the script and run it again. The mockups
   are generated too (`tools/ooe_mock640.py`); the game's drawing must stay the same design, so draw the UI sheet
