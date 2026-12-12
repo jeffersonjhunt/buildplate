@@ -16,85 +16,78 @@ static int passed, failed;
     else      { failed++; printf("FAIL: %s\n", msg); } \
 } while (0)
 
-/* --- Pieces: each of 7x4 rotations has exactly 4 cells in the box --- */
+/* --- Pieces: every (piece, rotation) state matches the SRS reference table ---
+ *
+ * REF is the standard SRS shapes, 7 pieces x 4 rotations x 4 cells (dx, dy), box origin top-left,
+ * dx right, dy down. 4x4 box for I and O, 3x3 for the rest. This is the authority: a moved cell
+ * in any rotation is caught. */
+static const signed char REF[7][4][4][2] = {
+    /* I (4x4) */
+    {
+        {{0,1},{1,1},{2,1},{3,1}},   /* 0: flat, row 1 */
+        {{2,0},{2,1},{2,2},{2,3}},   /* R: vertical, col 2 */
+        {{0,2},{1,2},{2,2},{3,2}},   /* 2: flat, row 2 */
+        {{1,0},{1,1},{1,2},{1,3}},   /* L: vertical, col 1 */
+    },
+    /* O (4x4, 2x2 at (1,0)-(2,1)) */
+    {
+        {{1,0},{2,0},{1,1},{2,1}},
+        {{1,0},{2,0},{1,1},{2,1}},
+        {{1,0},{2,0},{1,1},{2,1}},
+        {{1,0},{2,0},{1,1},{2,1}},
+    },
+    /* T (3x3) */
+    {
+        {{1,0},{0,1},{1,1},{2,1}},   /* 0: point up */
+        {{1,0},{1,1},{2,1},{1,2}},   /* R: point right */
+        {{0,1},{1,1},{2,1},{1,2}},   /* 2: point down */
+        {{1,0},{0,1},{1,1},{1,2}},   /* L: point left */
+    },
+    /* S (3x3) */
+    {
+        {{1,0},{2,0},{0,1},{1,1}},   /* 0: flat */
+        {{1,0},{1,1},{2,1},{2,2}},   /* R: vertical */
+        {{1,1},{2,1},{0,2},{1,2}},   /* 2: flat */
+        {{0,0},{0,1},{1,1},{1,2}},   /* L: vertical */
+    },
+    /* Z (3x3) */
+    {
+        {{0,0},{1,0},{1,1},{2,1}},   /* 0: flat */
+        {{2,0},{1,1},{2,1},{1,2}},   /* R: vertical */
+        {{0,1},{1,1},{1,2},{2,2}},   /* 2: flat */
+        {{1,0},{0,1},{1,1},{0,2}},   /* L: vertical */
+    },
+    /* J (3x3) */
+    {
+        {{0,0},{0,1},{1,1},{2,1}},   /* 0: nub top-left */
+        {{1,0},{2,0},{1,1},{1,2}},   /* R */
+        {{0,1},{1,1},{2,1},{2,2}},   /* 2 */
+        {{1,0},{1,1},{0,2},{1,2}},   /* L */
+    },
+    /* L (3x3) */
+    {
+        {{2,0},{0,1},{1,1},{2,1}},   /* 0: nub top-right */
+        {{1,0},{1,1},{1,2},{2,2}},   /* R */
+        {{0,1},{1,1},{2,1},{0,2}},   /* 2 */
+        {{0,0},{1,0},{1,1},{1,2}},   /* L */
+    },
+};
+
 static void test_pieces(void)
 {
-    int p, r, i, j;
-    for (p = 1; p < PT_N; p++) {
-        for (r = 0; r < ROT_N; r++) {
-            int count = 0;
-            int in_box = 1;
-            int all_distinct = 1;
+    int p, r, i;
+    int all_ok = 1;
+    for (p = 0; p < 7; p++) {
+        for (r = 0; r < 4; r++) {
             for (i = 0; i < 4; i++) {
-                int dx = SHAPES[p][r][i].dx;
-                int dy = SHAPES[p][r][i].dy;
-                if (dx < 0 || dx >= (int)BOX[p] || dy < 0 || dy >= (int)BOX[p]) in_box = 0;
-                for (j = i + 1; j < 4; j++) {
-                    if (SHAPES[p][r][i].dx == SHAPES[p][r][j].dx &&
-                        SHAPES[p][r][i].dy == SHAPES[p][r][j].dy) all_distinct = 0;
+                if (SHAPES[p+1][r][i].dx != REF[p][r][i][0] ||
+                    SHAPES[p+1][r][i].dy != REF[p][r][i][1]) {
+                    all_ok = 0;
                 }
-            }
-            count = 4; /* always 4 cells by definition */
-            {
-                char msg[128];
-                snprintf(msg, sizeof msg, "piece %d rot %d: 4 cells, in box, distinct", p, r);
-                CHECK(count == 4 && in_box && all_distinct, msg);
             }
         }
     }
-}
-
-/* --- Spawn orientations: check specific cells for each piece's rotation 0 --- */
-static void test_spawn_orientations(void)
-{
-    /* I: flat horizontal, row 1 of 4x4: (0,1)(1,1)(2,1)(3,1) */
-    CHECK(SHAPES[PT_I][ROT_0][0].dx==0 && SHAPES[PT_I][ROT_0][0].dy==1 &&
-          SHAPES[PT_I][ROT_0][1].dx==1 && SHAPES[PT_I][ROT_0][1].dy==1 &&
-          SHAPES[PT_I][ROT_0][2].dx==2 && SHAPES[PT_I][ROT_0][2].dy==1 &&
-          SHAPES[PT_I][ROT_0][3].dx==3 && SHAPES[PT_I][ROT_0][3].dy==1,
-          "I spawn: flat horizontal row 1");
-
-    /* O: 2x2 at (1,0)(2,0)(1,1)(2,1) */
-    CHECK(SHAPES[PT_O][ROT_0][0].dx==1 && SHAPES[PT_O][ROT_0][0].dy==0 &&
-          SHAPES[PT_O][ROT_0][1].dx==2 && SHAPES[PT_O][ROT_0][1].dy==0 &&
-          SHAPES[PT_O][ROT_0][2].dx==1 && SHAPES[PT_O][ROT_0][2].dy==1 &&
-          SHAPES[PT_O][ROT_0][3].dx==2 && SHAPES[PT_O][ROT_0][3].dy==1,
-          "O spawn: 2x2");
-
-    /* T: point up: (1,0)(0,1)(1,1)(2,1) */
-    CHECK(SHAPES[PT_T][ROT_0][0].dx==1 && SHAPES[PT_T][ROT_0][0].dy==0 &&
-          SHAPES[PT_T][ROT_0][1].dx==0 && SHAPES[PT_T][ROT_0][1].dy==1 &&
-          SHAPES[PT_T][ROT_0][2].dx==1 && SHAPES[PT_T][ROT_0][2].dy==1 &&
-          SHAPES[PT_T][ROT_0][3].dx==2 && SHAPES[PT_T][ROT_0][3].dy==1,
-          "T spawn: point up");
-
-    /* J: nub top-left: (0,0)(0,1)(1,1)(2,1) */
-    CHECK(SHAPES[PT_J][ROT_0][0].dx==0 && SHAPES[PT_J][ROT_0][0].dy==0 &&
-          SHAPES[PT_J][ROT_0][1].dx==0 && SHAPES[PT_J][ROT_0][1].dy==1 &&
-          SHAPES[PT_J][ROT_0][2].dx==1 && SHAPES[PT_J][ROT_0][2].dy==1 &&
-          SHAPES[PT_J][ROT_0][3].dx==2 && SHAPES[PT_J][ROT_0][3].dy==1,
-          "J spawn: nub top-left");
-
-    /* L: nub top-right: (2,0)(0,1)(1,1)(2,1) */
-    CHECK(SHAPES[PT_L][ROT_0][0].dx==2 && SHAPES[PT_L][ROT_0][0].dy==0 &&
-          SHAPES[PT_L][ROT_0][1].dx==0 && SHAPES[PT_L][ROT_0][1].dy==1 &&
-          SHAPES[PT_L][ROT_0][2].dx==1 && SHAPES[PT_L][ROT_0][2].dy==1 &&
-          SHAPES[PT_L][ROT_0][3].dx==2 && SHAPES[PT_L][ROT_0][3].dy==1,
-          "L spawn: nub top-right");
-
-    /* S: flat: (1,0)(2,0)(0,1)(1,1) */
-    CHECK(SHAPES[PT_S][ROT_0][0].dx==1 && SHAPES[PT_S][ROT_0][0].dy==0 &&
-          SHAPES[PT_S][ROT_0][1].dx==2 && SHAPES[PT_S][ROT_0][1].dy==0 &&
-          SHAPES[PT_S][ROT_0][2].dx==0 && SHAPES[PT_S][ROT_0][2].dy==1 &&
-          SHAPES[PT_S][ROT_0][3].dx==1 && SHAPES[PT_S][ROT_0][3].dy==1,
-          "S spawn: flat");
-
-    /* Z: flat: (0,0)(1,0)(1,1)(2,1) */
-    CHECK(SHAPES[PT_Z][ROT_0][0].dx==0 && SHAPES[PT_Z][ROT_0][0].dy==0 &&
-          SHAPES[PT_Z][ROT_0][1].dx==1 && SHAPES[PT_Z][ROT_0][1].dy==0 &&
-          SHAPES[PT_Z][ROT_0][2].dx==1 && SHAPES[PT_Z][ROT_0][2].dy==1 &&
-          SHAPES[PT_Z][ROT_0][3].dx==2 && SHAPES[PT_Z][ROT_0][3].dy==1,
-          "Z spawn: flat");
+    CHECK(all_ok, "SRS: all 28 (piece, rotation) states match the reference table");
 }
 
 /* --- RNG: xorshift never reaches 0 --- */
@@ -245,31 +238,30 @@ static void test_collision_hidden_rows(void)
     CHECK(board_cell(1, 26) == PT_I, "board: I placed in hidden row at correct cell");
 }
 
-/* --- Collision: pad columns are never written --- */
+/* --- Collision: pad columns are never written, for every piece, rotation, and legal x --- */
 static void test_pad_columns(void)
 {
-    board_clear();
+    int p, r, x, i, c;
+    int all_ok = 1;
 
-    /* Place an I at x=6 (rightmost cell at cx=9). Pad columns 10-15 should be 0. */
-    board_place(PT_I, ROT_0, 6, 0);
-    {
-        int i, ok = 1;
-        for (i = 10; i < 16; i++) {
-            if (board_raw(i, 0) != 0) { ok = 0; break; }
+    for (p = 1; p < PT_N; p++) {
+        for (r = 0; r < ROT_N; r++) {
+            /* Try every box-origin x from -2 to 11 (the range where some cells may be in bounds).
+             * If the piece fits (no collision), place it and check that pad columns 10-15
+             * in every row remain 0. */
+            for (x = -2; x <= 11; x++) {
+                board_clear();
+                if (board_collides(p, r, x, 5)) continue;  /* use y=5 to be in the visible field */
+                board_place(p, r, x, 5);
+                for (c = 0; c < (int)BOARD_H; c++) {
+                    for (i = 10; i < 16; i++) {
+                        if (board_raw(i, c) != 0) { all_ok = 0; }
+                    }
+                }
+            }
         }
-        CHECK(ok, "pad columns 10-15: never written after I at x=6");
     }
-
-    /* Place a T at x=7 (rightmost cell at cx=9). Pad columns should be 0. */
-    board_clear();
-    board_place(PT_T, ROT_0, 7, 0);
-    {
-        int i, ok = 1;
-        for (i = 10; i < 16; i++) {
-            if (board_raw(i, 0) != 0) { ok = 0; break; }
-        }
-        CHECK(ok, "pad columns 10-15: never written after T at x=7");
-    }
+    CHECK(all_ok, "pad columns 10-15: never written for any piece, rotation, or legal x");
 }
 
 /* --- Board: row fill counts --- */
@@ -321,7 +313,6 @@ int main(void)
     printf("staxtest: engine tests\n");
 
     test_pieces();
-    test_spawn_orientations();
     test_xorshift_nonzero();
     test_rng_deterministic();
     test_bag_complete();
