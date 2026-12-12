@@ -1,0 +1,11 @@
+# STAX, unit B0, driven by oo2-test as a person would use it: the console and the USB keyboard.
+#
+# The game checks for the video card and, finding one on the test's card, says it is ready. It prints its result
+# line on the way out, so this test waits for it. (The no-video-card path is tested in test/nocard.test.)
+fail stax: error
+wait SYSTEM:/>
+usb STAX\r
+wait stax: ready
+wait stax: ended
+wait SYSTEM:/>
+screen-shows stax: ended

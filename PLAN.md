@@ -15,8 +15,9 @@ platform is the OO-2 under OODOS 2.x, built with the OO-2 SDK (spec, "Rules of t
   --command STAX.APP=build/STAX.APP`), `make run`, `make test`, `make assets` (runs `tools/`), `make clean`.
 - `src/stax.c`: checks for the video card (`vid_info`), prints `stax: ready`, and returns 0; prints why on the
   errors stream and returns non-zero without one.
-- `test/stax.test`: an `oo2-test` script that boots the card, runs `STAX` and waits for the line; a second script
-  that runs it with a data file missing and sees the error line.
+- `test/stax.test`: an `oo2-test` script that boots the card (video card fitted), runs `STAX` and waits for
+  `stax: ready` and the end line. The no-video-card path (the errors line and a non-zero end) is a manual check,
+  with the owner, in B11: `oo2-mkcard` fits every card a video card, so there is no card flag to drive it.
 - Keep `TRADEMARKS.md` (it is there) current if the game comes to carry more of the livery.
 - **Done:** `make clean test` passes from a fresh clone with only the SDK installed.
 
