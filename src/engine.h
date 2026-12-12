@@ -52,4 +52,22 @@ void engine_release(struct engine *e, uint32_t act); /* a key went up: clear hel
 uint32_t engine_press_read(struct engine *e);       /* the pressed mask for this frame, cleared */
 void engine_tick(struct engine *e, uint32_t ms);    /* advance DAS/ARR by ms (clamped), bump the frame */
 
+/* B3: the engine core — pieces, board, RNG, collision. No OODOS calls; testable in plain C.
+ * See stax.h for the constants (board dimensions, piece types, rotations, struct cell, SHAPES, BOX). */
+#include "stax.h"
+
+/* engine/rng.c */
+unsigned short xorshift16(unsigned short *state);
+void           bag_init(unsigned short *rng, unsigned char *bag);
+unsigned char  bag_next(unsigned short *rng, unsigned char *bag, int *bag_left);
+
+/* engine/board.c */
+void          board_clear(void);
+unsigned char board_cell(int x, int y);
+int           board_collides(int type, int rot, int x, int y);
+void          board_place(int type, int rot, int x, int y);
+unsigned char board_row_fill(int y);
+int           board_row_full(int y);
+unsigned char board_raw(int x, int y);     /* raw byte including pad; for tests */
+
 #endif
