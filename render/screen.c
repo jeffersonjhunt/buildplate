@@ -62,8 +62,8 @@ static unsigned text(unsigned surf, unsigned x, unsigned y,
     *(unsigned *)(a + 2) = x;
     *(unsigned *)(a + 4) = y;
     *(unsigned *)(a + 6) = font_surf;
-    a[8] = 16;
-    a[9] = 1;
+    a[8] = 16;   /* font height in pixels */
+    a[9] = 1;    /* font width in units of 8 px */
     *(unsigned *)(a + 10) = fg;
     *(unsigned *)(a + 12) = 0;
     a[14] = (unsigned char)n;
@@ -110,8 +110,8 @@ unsigned screen_init(struct screen *s)
     if (e) fatal("no room for font");
 
     vs.len = sizeof vs;
-    vs.width = 64; vs.height = 64;
-    vs.format = VFMT_I8; vs.flags = 0;
+    vs.width = 128; vs.height = 64;
+    vs.format = VFMT_I4; vs.flags = 0;
     e = vid_alloc(&vs, &s->sprimg);
     if (e) fatal("no room for sprites");
 
@@ -167,7 +167,6 @@ unsigned screen_draw(struct screen *s, unsigned op, const void *args, unsigned a
 {
     unsigned char a[64];
     unsigned i;
-    (void)s;
     if (arglen > sizeof a) return E_BADARG;
     memcpy(a, args, arglen);
     if (op == VOP_FILL || op == VOP_TEXT) {
@@ -179,6 +178,9 @@ unsigned screen_draw(struct screen *s, unsigned op, const void *args, unsigned a
     return i;
 }
 
+/* For B2 the screen is static: the flip is only a vsync. The real double-buffer flip (vid_layer naming the
+ * other surface) is deferred to B6, where dynamic drawing needs it. The emulator's vid_layer MAP change
+ * does not take effect reliably, so the flip is a no-op until that is resolved. */
 unsigned screen_flip(struct screen *s)
 {
     unsigned e;

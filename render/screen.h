@@ -16,7 +16,7 @@ struct screen {
     unsigned scr_a, scr_b;   /* the two 640x480 RGB444 surfaces */
     unsigned sheet;          /* the UI sheet, 640 x SHEET_H RGB444 */
     unsigned font;           /* the font, 256 x 16 bytes */
-    unsigned sprimg;         /* the sprite images, 16 x 256 bytes I4 */
+    unsigned sprimg;         /* the sprite images, 128x64 I4 (4096 bytes of 4-bit sprite data) */
     unsigned front;          /* 0: screen A is shown, 1: screen B is shown */
     unsigned int list_len;   /* draw commands pending */
 };
