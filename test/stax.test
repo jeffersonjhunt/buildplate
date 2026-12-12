@@ -1,11 +1,59 @@
-# STAX, unit B0, driven by oo2-test as a person would use it: the console and the USB keyboard.
+# STAX, unit B1, driven by oo2-test as a person would use it: the console and the USB keyboard.
 #
-# The game checks for the video card and, finding one on the test's card, says it is ready. It prints its result
-# line on the way out, so this test waits for it. (The no-video-card path is tested in test/nocard.test.)
+# The game opens the display and the keyboard and runs its frame loop, printing a debug line each frame:
+# "stax: f<N> held=<HEX> pressed=<HEX>". The test presses and releases keys with `key down`/`key up`, reading the
+# expected masks on COM1 between each, matching the masks' substring (not the frame number, which the headless
+# emulator does not pin). The masks are the actions' bits (docs/B1-plan.md's table): left 0x01, right 0x02, down
+# 0x04, rotate cw 0x08, rotate ccw 0x10, hard drop 0x20, hold 0x40, pause 0x80, quit 0x100.
+#
+# Each key is pressed (`key down`), its down frame read (held and pressed both set), then released (`key up`) and
+# a short sleep lets the USB card deliver the release, and the release frame read (held cleared). The sleep is
+# needed because the USB card paces key delivery (one change per poll cycle) and a release queued while the
+# machine is halted is delivered on the next poll after the machine resumes.
 fail stax: error
 wait SYSTEM:/>
 usb STAX\r
 wait stax: ready
+
+# right: a tap, pressed and released
+key down right
+wait held=0002 pressed=0002
+key up right
+sleep 50
+wait held=0000 pressed=0000
+
+# left: a hold, the held mask keeps its bit while it is down
+key down left
+wait held=0001 pressed=0001
+key up left
+sleep 50
+wait held=0000 pressed=0000
+
+# rotate cw, hold, hard drop and pause: one press each
+key down x
+wait held=0008 pressed=0008
+key up x
+sleep 50
+wait held=0000 pressed=0000
+key down c
+wait held=0040 pressed=0040
+key up c
+sleep 50
+wait held=0000 pressed=0000
+key down space
+wait held=0020 pressed=0020
+key up space
+sleep 50
+wait held=0000 pressed=0000
+key down p
+wait held=0080 pressed=0080
+key up p
+sleep 50
+wait held=0000 pressed=0000
+
+# end the game on the quit key
+key down esc
+wait held=0100 pressed=0100
 wait stax: ended
 wait SYSTEM:/>
 screen-shows stax: ended

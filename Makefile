@@ -10,8 +10,8 @@
 OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and README.txt; docs/BUILD.md)
 
 NAME   := STAX
-SRC    := src/stax.c
-CFLAGS := -t oodos -O --warnings-as-errors
+SRC    := src/stax.c src/engine.c src/input.c
+CFLAGS := -t oodos -O --warnings-as-errors -Isrc
 B      := build
 
 TESTS  := test/stax.test
