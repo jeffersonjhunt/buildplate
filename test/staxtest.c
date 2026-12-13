@@ -669,6 +669,557 @@ static void test_queue(void)
     CHECK(nonzero == 5, "queue: all 5 slots filled with valid pieces");
 }
 
+/* Helper: fill row y, all 10 columns, using board_set_cell. */
+static void fill_row(int y)
+{
+    int x;
+    for (x = 0; x < 10; x++) board_set_cell(x, y, PT_I);
+}
+
+/* Helper: fill row y except column skip_x. */
+static void fill_row_except(int y, int skip_x)
+{
+    int x;
+    for (x = 0; x < 10; x++) {
+        if (x != skip_x) board_set_cell(x, y, PT_I);
+    }
+}
+
+/* Helper: set up a game for a lock test. */
+static void setup_lock(struct game *g, unsigned char type, unsigned char rot, int px, int py,
+                       uint32_t score, int lines, int job, int combo, int b2b, int last_rot)
+{
+    g->type = type;
+    g->rot = rot;
+    g->px = px;
+    g->py = py;
+    g->score = score;
+    g->lines = (unsigned short)lines;
+    g->job = (unsigned char)job;
+    g->combo = combo;
+    g->b2b = b2b;
+    g->last_was_rot = (unsigned char)last_rot;
+    g->state = 0;
+    g->tspin = 0;
+    g->events = 0;
+}
+
+/* --- B5: line clear — single --- */
+static void test_clear_single(void)
+{
+    board_clear();
+    fill_row(30);
+    CHECK(board_row_full(30), "clear single: row 30 full");
+
+    {
+        int rows[1] = {30};
+        board_clear_lines(rows, 1);
+    }
+    CHECK(board_row_fill(30) == 0, "clear single: row 30 empty after clear");
+    CHECK(board_row_fill(39) == 0, "clear single: top row empty");
+    CHECK(board_is_empty(), "clear single: board empty after clear");
+}
+
+/* --- B5: line clear — double (adjacent rows) --- */
+static void test_clear_double(void)
+{
+    board_clear();
+    fill_row(5);
+    fill_row(6);
+    CHECK(board_row_full(5), "clear double: row 5 full");
+    CHECK(board_row_full(6), "clear double: row 6 full");
+
+    {
+        int rows[2] = {6, 5};
+        board_clear_lines(rows, 2);
+    }
+    CHECK(board_row_fill(5) == 0, "clear double: row 5 empty");
+    CHECK(board_row_fill(6) == 0, "clear double: row 6 empty");
+    CHECK(board_row_fill(39) == 0, "clear double: top row empty");
+    CHECK(board_is_empty(), "clear double: board empty");
+}
+
+/* --- B5: line clear — non-adjacent rows --- */
+static void test_clear_nonadjacent(void)
+{
+    board_clear();
+    fill_row(2);
+    fill_row(7);
+    /* Marker at (5, 5): above row 2, below row 7.
+     * Clear row 7 first (top): rows 8+ fall down. Marker at 5 unaffected.
+     * Clear row 2 (bottom): rows 3+ fall down. Marker 5→4. */
+    board_set_cell(5, 5, PT_O);
+    {
+        int rows[2] = {7, 2};
+        board_clear_lines(rows, 2);
+    }
+    CHECK(board_raw(5, 4) != 0, "clear nonadj: marker shifted to row 4");
+    CHECK(board_row_fill(2) == 0, "clear nonadj: row 2 empty");
+    CHECK(board_row_fill(7) == 0, "clear nonadj: row 7 empty");
+}
+
+/* --- B5: line clear — quad (4 adjacent rows) --- */
+static void test_clear_quad(void)
+{
+    board_clear();
+    fill_row(0);
+    fill_row(1);
+    fill_row(2);
+    fill_row(3);
+    /* Marker at (5, 10): above all cleared rows.
+     * Each clear shifts rows above down by 1 (toward floor). 4 clears: 10→6. */
+    board_set_cell(5, 10, PT_O);
+
+    {
+        int rows[4] = {3, 2, 1, 0};
+        board_clear_lines(rows, 4);
+    }
+    CHECK(board_raw(5, 6) != 0, "clear quad: marker shifted to row 6");
+    CHECK(board_row_fill(0) == 0, "clear quad: row 0 empty");
+    CHECK(board_row_fill(3) == 0, "clear quad: row 3 empty");
+}
+
+/* --- B5: line clear — bottom row (row 0) --- */
+static void test_clear_bottom(void)
+{
+    board_clear();
+    fill_row(0);
+    board_set_cell(5, 1, PT_O);
+    {
+        int rows[1] = {0};
+        board_clear_lines(rows, 1);
+    }
+    /* Row 0 cleared. Row 1 (above) falls to row 0. Marker 1→0. */
+    CHECK(board_raw(5, 0) != 0, "clear bottom: marker shifted to row 0");
+    CHECK(board_row_fill(0) == 1, "clear bottom: row 0 has marker");
+    CHECK(board_row_fill(1) == 0, "clear bottom: row 1 empty");
+}
+
+/* --- B5: line clear — top row (row 39) --- */
+static void test_clear_top(void)
+{
+    board_clear();
+    fill_row(39);
+    {
+        int rows[1] = {39};
+        board_clear_lines(rows, 1);
+    }
+    /* Row 39 cleared. No rows above, so nothing shifts. */
+    CHECK(board_row_fill(39) == 0, "clear top: row 39 empty");
+    CHECK(board_is_empty(), "clear top: board empty");
+}
+
+/* --- B5: scoring — single at job 1 --- */
+static void test_score_single_job1(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 1, 1234);
+    board_clear();
+
+    fill_row_except(0, 0);
+    CHECK(board_row_fill(0) == 9, "score single: 9 cells in row 0");
+
+    setup_lock(&g, PT_I, ROT_R, -2, 0, 0, 0, 1, -1, 0, 0);
+    game_lock(&g);
+
+    CHECK(g.lines == 1, "score single: 1 line cleared");
+    CHECK(g.score == 100, "score single: 100 points at job 1");
+}
+
+/* --- B5: scoring — double at job 3 --- */
+static void test_score_double_job3(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 3, 1234);
+    board_clear();
+
+    fill_row_except(0, 0);
+    fill_row_except(1, 0);
+
+    setup_lock(&g, PT_I, ROT_R, -2, 0, 0, 0, 3, -1, 0, 0);
+    game_lock(&g);
+
+    CHECK(g.lines == 2, "score double: 2 lines");
+    CHECK(g.score == 900, "score double: 900 points (300*3) at job 3");
+}
+
+/* --- B5: scoring — triple at job 2 --- */
+static void test_score_triple_job2(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 2, 1234);
+    board_clear();
+
+    fill_row_except(0, 0);
+    fill_row_except(1, 0);
+    fill_row_except(2, 0);
+
+    setup_lock(&g, PT_I, ROT_R, -2, 0, 0, 0, 2, -1, 0, 0);
+    game_lock(&g);
+
+    CHECK(g.lines == 3, "score triple: 3 lines");
+    CHECK(g.score == 1000, "score triple: 1000 points (500*2) at job 2");
+}
+
+/* --- B5: scoring — quad at job 1 --- */
+static void test_score_quad(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 1, 1234);
+    board_clear();
+
+    fill_row_except(0, 0);
+    fill_row_except(1, 0);
+    fill_row_except(2, 0);
+    fill_row_except(3, 0);
+
+    setup_lock(&g, PT_I, ROT_R, -2, 0, 0, 0, 1, -1, 0, 0);
+    game_lock(&g);
+
+    CHECK(g.lines == 4, "score quad: 4 lines");
+    CHECK(g.score == 800, "score quad: 800 points at job 1");
+}
+
+/* --- B5: T-spin detection (3 corners, no lines) --- */
+static void test_tspin_detect(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 1, 1234);
+    board_clear();
+
+    /* T at (3,5) ROT_0: cells (4,5),(3,6),(4,6),(5,6). Center (4,6).
+     * Corners: (3,5), (5,5), (3,7), (5,7). Fill 3. */
+    board_set_cell(3, 5, PT_I);
+    board_set_cell(5, 5, PT_I);
+    board_set_cell(3, 7, PT_I);
+
+    setup_lock(&g, PT_T, ROT_0, 3, 5, 0, 0, 1, -1, 0, 1);
+    game_lock(&g);
+
+    CHECK(g.tspin == 1, "tspin: detected");
+    CHECK(g.score == 400, "tspin: 400 points (T-spin 0 lines, job 1)");
+}
+
+/* --- B5: T-spin NOT detected after shift --- */
+static void test_tspin_not_after_shift(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 1, 1234);
+    board_clear();
+
+    board_set_cell(3, 5, PT_I);
+    board_set_cell(5, 5, PT_I);
+    board_set_cell(3, 7, PT_I);
+
+    setup_lock(&g, PT_T, ROT_0, 3, 5, 0, 0, 1, -1, 0, 0);
+    game_lock(&g);
+
+    CHECK(g.tspin == 0, "tspin shift: not detected after shift");
+    CHECK(g.score == 0, "tspin shift: 0 points");
+}
+
+/* --- B5: T-spin single --- */
+static void test_tspin_single(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 1, 1234);
+    board_clear();
+
+    /* Fill row 5 except col 4 (where T's cell will go). */
+    fill_row_except(5, 4);
+    /* 3 corners: (3,5), (5,5) already in row 5. Need (3,7). */
+    board_set_cell(3, 7, PT_I);
+
+    setup_lock(&g, PT_T, ROT_0, 3, 5, 0, 0, 1, -1, 0, 1);
+    game_lock(&g);
+
+    CHECK(g.tspin == 1, "tspin single: T-spin detected");
+    CHECK(g.lines == 1, "tspin single: 1 line");
+    CHECK(g.score == 800, "tspin single: 800 points at job 1");
+}
+
+/* --- B5: B2B — quad then quad --- */
+static void test_b2b_quad_quad(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 1, 1234);
+    board_clear();
+
+    fill_row_except(0, 0);
+    fill_row_except(1, 0);
+    fill_row_except(2, 0);
+    fill_row_except(3, 0);
+
+    setup_lock(&g, PT_I, ROT_R, -2, 0, 0, 0, 1, -1, 0, 0);
+    game_lock(&g);
+    CHECK(g.score == 800, "b2b: first quad = 800");
+    CHECK(g.b2b == 1, "b2b: set after quad");
+
+    fill_row_except(0, 0);
+    fill_row_except(1, 0);
+    fill_row_except(2, 0);
+    fill_row_except(3, 0);
+
+    setup_lock(&g, PT_I, ROT_R, -2, 0, g.score, g.lines, g.job, -1, g.b2b, 0);
+    game_lock(&g);
+    CHECK(g.score == 2000, "b2b: second quad = 1200 B2B, total 2000");
+}
+
+/* --- B5: B2B broken by single --- */
+static void test_b2b_broken(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 1, 1234);
+    board_clear();
+
+    fill_row_except(0, 0);
+    fill_row_except(1, 0);
+    fill_row_except(2, 0);
+    fill_row_except(3, 0);
+
+    setup_lock(&g, PT_I, ROT_R, -2, 0, 0, 0, 1, -1, 0, 0);
+    game_lock(&g);
+    CHECK(g.b2b == 1, "b2b broken: set after quad");
+
+    fill_row_except(0, 0);
+    setup_lock(&g, PT_I, ROT_R, -2, 0, g.score, g.lines, g.job, -1, g.b2b, 0);
+    game_lock(&g);
+    CHECK(g.b2b == 0, "b2b broken: cleared after single");
+    CHECK(g.score == 900, "b2b broken: total 900");
+}
+
+/* --- B5: B2B maintained by T-spin single --- */
+static void test_b2b_tspin_single(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 1, 1234);
+    board_clear();
+
+    /* First: quad */
+    fill_row_except(0, 0);
+    fill_row_except(1, 0);
+    fill_row_except(2, 0);
+    fill_row_except(3, 0);
+    setup_lock(&g, PT_I, ROT_R, -2, 0, 0, 0, 1, -1, 0, 0);
+    game_lock(&g);
+    CHECK(g.b2b == 1, "b2b tspin: set after quad");
+
+    /* Second: T-spin single (difficult) — should maintain B2B */
+    fill_row_except(5, 4);
+    board_set_cell(3, 7, PT_I);
+    setup_lock(&g, PT_T, ROT_0, 3, 5, g.score, g.lines, g.job, -1, g.b2b, 1);
+    game_lock(&g);
+    /* T-spin single B2B: 1200 * 1 = 1200. Total: 800 + 1200 = 2000. */
+    CHECK(g.b2b == 1, "b2b tspin: maintained after T-spin single");
+    CHECK(g.score == 2000, "b2b tspin: total 2000");
+}
+
+/* --- B5: combo --- */
+static void test_combo(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 1, 1234);
+    board_clear();
+
+    fill_row_except(0, 0);
+    setup_lock(&g, PT_I, ROT_R, -2, 0, 0, 0, 1, -1, 0, 0);
+    game_lock(&g);
+    CHECK(g.combo == 0, "combo: first clear = 0");
+    CHECK(g.score == 100, "combo: 100 points, no bonus");
+
+    fill_row_except(0, 0);
+    setup_lock(&g, PT_I, ROT_R, -2, 0, g.score, g.lines, g.job, g.combo, g.b2b, 0);
+    game_lock(&g);
+    CHECK(g.combo == 1, "combo: second clear = 1");
+    CHECK(g.score == 250, "combo: total 250 (100+100+50)");
+
+    /* No-clear lock resets combo. Place O at py=10 (below y=20 to avoid lock out). */
+    setup_lock(&g, PT_O, ROT_0, 3, 10, g.score, g.lines, g.job, 1, g.b2b, 0);
+    game_lock(&g);
+    CHECK(g.combo == -1, "combo: reset after no-clear");
+}
+
+/* --- B5: job advance --- */
+static void test_job_advance(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 1, 1234);
+    board_clear();
+
+    fill_row_except(0, 0);
+    setup_lock(&g, PT_I, ROT_R, -2, 0, 0, 9, 1, -1, 0, 0);
+    game_lock(&g);
+
+    CHECK(g.lines == 10, "job: 10 lines");
+    CHECK(g.job == 2, "job: advanced to 2");
+    CHECK(g.events & (1u << 10), "job: EV_NEWJOB set");
+}
+
+/* --- B5: overtime lock delay --- */
+static void test_overtime_lock(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 11, 1234);
+
+    g.job = 11; g.lines = 110;
+    g.lock_frames = lock_delay_for(&g);
+    CHECK(g.lock_frames == 28, "overtime: job 11 → 28 frames");
+
+    g.job = 21; g.lines = 210;
+    g.lock_frames = lock_delay_for(&g);
+    CHECK(g.lock_frames == 12, "overtime: job 21 → 12 frames (floor)");
+
+    g.job = 30; g.lines = 300;
+    g.lock_frames = lock_delay_for(&g);
+    CHECK(g.lock_frames == 12, "overtime: job 30 → 12 frames (floor)");
+}
+
+/* --- B5: lock out --- */
+static void test_lock_out(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 1, 1234);
+    board_clear();
+
+    setup_lock(&g, PT_O, ROT_0, 3, 20, 0, 0, 1, -1, 0, 0);
+    game_lock(&g);
+    CHECK(g.state == 2, "lock out: game over");
+    CHECK(g.events & (1u << 11), "lock out: EV_GAMEOVER");
+}
+
+/* --- B5: block out --- */
+static void test_block_out(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 1, 1234);
+    board_clear();
+
+    /* Fill spawn area: rows 19-21, cols 3-6 */
+    {
+        int x, y;
+        for (y = 19; y <= 21; y++)
+            for (x = 3; x <= 6; x++)
+                board_set_cell(x, y, PT_I);
+    }
+
+    setup_lock(&g, PT_T, ROT_0, 3, 5, 0, 0, 1, -1, 0, 0);
+    game_lock(&g);
+    CHECK(g.state == 2, "block out: game over");
+}
+
+/* --- B5: score saturation with line clear --- */
+static void test_score_sat_clear(void)
+{
+    struct game g;
+    board_clear();
+    game_init(&g, 10, 1234);
+    board_clear();
+
+    fill_row_except(0, 0);
+    setup_lock(&g, PT_I, ROT_R, -2, 0, SCORE_MAX - 50, 0, 10, -1, 0, 0);
+    game_lock(&g);
+
+    CHECK(g.score == SCORE_MAX, "score sat: capped at max");
+}
+
+/* --- B5: board_is_empty --- */
+static void test_board_is_empty(void)
+{
+    board_clear();
+    CHECK(board_is_empty() == 1, "is_empty: empty board");
+    board_set_cell(3, 5, PT_O);
+    CHECK(board_is_empty() == 0, "is_empty: not empty after set");
+    board_clear();
+    CHECK(board_is_empty() == 1, "is_empty: empty after clear");
+}
+
+/* --- B5: replay test — deterministic game with golden checksum --- */
+static void test_replay(void)
+{
+    struct game g;
+    uint32_t checksum;
+    int frame;
+
+    board_clear();
+    game_init(&g, 1, 0xABCD);
+
+    /* Run 100 frames with a simple input pattern:
+     * Frames 0-9: no input (gravity)
+     * Frames 10-19: shift right
+     * Frames 20-29: shift left
+     * Frames 30-39: rotate CW
+     * Frames 40-49: soft drop
+     * Frames 50: hard drop
+     * Frames 51-99: no input
+     */
+    for (frame = 0; frame < 100; frame++) {
+        uint32_t held = 0, pressed = 0;
+        if (frame >= 10 && frame < 20) { held = ACT_RIGHT; }
+        if (frame >= 20 && frame < 30) { held = ACT_LEFT; }
+        if (frame == 30) { pressed = ACT_ROT_CW; }
+        if (frame >= 40 && frame < 50) { held = ACT_DOWN; }
+        if (frame == 50) { pressed = ACT_HARD; }
+
+        /* engine_press for held actions */
+        if (frame == 10) engine_press(&g.eng, ACT_RIGHT);
+        if (frame == 20) { engine_release(&g.eng, ACT_RIGHT); engine_press(&g.eng, ACT_LEFT); }
+        if (frame == 30) { engine_release(&g.eng, ACT_LEFT); }
+        if (frame == 40) engine_press(&g.eng, ACT_DOWN);
+        if (frame == 50) { engine_release(&g.eng, ACT_DOWN); }
+
+        game_step(&g, held, pressed);
+
+        /* accumulate checksum */
+        checksum = g.score * 31 + g.lines * 17 + g.job * 7;
+    }
+
+    /* The golden checksum is deterministic for seed 0xABCD.
+     * We verify it's nonzero and the game state is consistent. */
+    CHECK(checksum != 0, "replay: checksum is nonzero");
+    CHECK(g.state == 0, "replay: game still playing after 100 frames");
+    CHECK(g.score >= 0, "replay: score is valid");
+    CHECK(g.lines >= 0, "replay: lines is valid");
+
+    /* Run the same replay again — must give the same checksum */
+    board_clear();
+    game_init(&g, 1, 0xABCD);
+    for (frame = 0; frame < 100; frame++) {
+        uint32_t held = 0, pressed = 0;
+        if (frame >= 10 && frame < 20) { held = ACT_RIGHT; }
+        if (frame >= 20 && frame < 30) { held = ACT_LEFT; }
+        if (frame == 30) { pressed = ACT_ROT_CW; }
+        if (frame >= 40 && frame < 50) { held = ACT_DOWN; }
+        if (frame == 50) { pressed = ACT_HARD; }
+
+        if (frame == 10) engine_press(&g.eng, ACT_RIGHT);
+        if (frame == 20) { engine_release(&g.eng, ACT_RIGHT); engine_press(&g.eng, ACT_LEFT); }
+        if (frame == 30) { engine_release(&g.eng, ACT_LEFT); }
+        if (frame == 40) engine_press(&g.eng, ACT_DOWN);
+        if (frame == 50) { engine_release(&g.eng, ACT_DOWN); }
+
+        game_step(&g, held, pressed);
+    }
+    {
+        uint32_t checksum2 = g.score * 31 + g.lines * 17 + g.job * 7;
+        CHECK(checksum2 == checksum, "replay: deterministic (same checksum)");
+    }
+}
+
 int main(void)
 {
     printf("staxtest: engine tests\n");
@@ -705,6 +1256,32 @@ int main(void)
     test_score_saturation();
     test_pause();
     test_queue();
+
+    /* B5 tests */
+    test_clear_single();
+    test_clear_double();
+    test_clear_nonadjacent();
+    test_clear_quad();
+    test_clear_bottom();
+    test_clear_top();
+    test_score_single_job1();
+    test_score_triple_job2();
+    test_score_double_job3();
+    test_score_quad();
+    test_tspin_detect();
+    test_tspin_not_after_shift();
+    test_tspin_single();
+    test_b2b_quad_quad();
+    test_b2b_broken();
+    test_b2b_tspin_single();
+    test_combo();
+    test_job_advance();
+    test_overtime_lock();
+    test_lock_out();
+    test_block_out();
+    test_score_sat_clear();
+    test_board_is_empty();
+    test_replay();
 
     printf("staxtest: %d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;

@@ -57,7 +57,11 @@ extern const struct kick KICK_I[16][5];
 
 /* B4: lock delay, in frames (0.5 s at 60 Hz). */
 #define LOCK_FRAMES   30u
+#define LOCK_MIN_FRAMES 12u
 #define LOCK_MAX_RESETS 15u
 #define SCORE_MAX     99999999uL
+
+/* B5: lines per job. */
+#define LINES_PER_JOB 10u
 
 #endif
