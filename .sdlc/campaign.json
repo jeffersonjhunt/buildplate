@@ -18,6 +18,12 @@
   "completed": [
     "survey"
   ],
+  "units_completed": [
+    "B0-scaffold",
+    "B1-frame-input",
+    "B2-video-foundation",
+    "B3-engine-core"
+  ],
   "evidence": {
     "survey": {
       "text": "OO-1 repo surveyed at feat/video-640 8bf169f1 (OODOS 0.12, OOLIB interface 13): hw/video640.md (types 6/7, the owner's decisions, costs as built), Technical Reference ch. 6 and 7, Programmer's Guide ch. 8 (GB_DIRECT, GX_FLIP, GX_BCOPY within one bitmap, GX_FONT 8x16, GX_ASSET's limit, DM_VFILLW, the 1.5 MB program area), two-SID PSID support (SID B at D420/D500, chips' model a jumper), AGENTS.md rules, mkasset combine/direct640. Patterns: ../../ooamp (separate repo built against ../6502), rebalancer (spec/PLAN/mockups/.sdlc layout), the sdlc skill 1.2.1. Owner's answers 2026-11-20 (reference/). Mockups, ten backdrops, ten songs and sixteen effects made and approved by the owner; all regenerate byte-identically from tools/mkreference.py. Not yet checked: the build itself (B0), DM_VCOPY's step parameters, GX_VALLOC's alignment, ES5503 table placement rule. Resurveyed 2026-11-26 at main a2451bf2 (OODOS 0.18, OOLIB interface 18): feat/video-640 merged; full-resolution sprites (hw/sprites640.md: SPRCTL FULL, GX_SPRFULL, GX_SPRFPOS, mkasset sprites --full) adopted, blocks redrawn 16x16; sound card revision 3 (Tech Ref ch. 7, Programmer's Guide ch. 8 'Sound'): SC_DOC/SN_WAVE/SC_6510/EV_SFLAGS gone, effects moved to the card's sound bank (SN_SAMPLE, SN_EFFECTS, SN_EFFECT), music on the tune player (SC_TUNE via SID_PLAY), SID model from the PSID header; no interface version gate before 1.0 (AGENTS.md); function 78's random source for the seed; banks 9-B the program's RAM for the bank's load. Resurveyed 2026-12-11 for the move to the OO-2: the OO-1 is frozen at 1.0 (the 6502 repo split into oo-1, oodos, ooe-6502, oo-2); the OOCS development kit is the OO-2 SDK 0.1.0 (oocs docs/oo2-development.md, sdk/pins: oocc 6c7f34cd, oodos d8ee0ef3, kit oo2/0.12), C via oocc (cl65 -t oodos), os.h; OODOS 2.7's Programmer's Guide (oodos main 0861b88) chapters 2, 4, 5, 7, 8, 9: surfaces and VOP_ draw commands, vid_fload and snd_fload straight from files to the cards, full-resolution sprites (VDF_FULL), the input device's events (INO_TAKE, IEK_SOUND), vid_vsync for the frame, tm_ms; oo-2 hw/design.md Video (8 MB, 640x480 at 60 Hz) and Sound (the same card: tunes, sound bank, SID B at D420, the model from the header); oo2-test for game tests; oocs AGENTS.md testing rules (no pinned figures or must-fail cases committed).",

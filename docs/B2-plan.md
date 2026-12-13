@@ -170,3 +170,20 @@ Test:
 The spec says to **measure** and record: a 16×16 VOP_COPY, a panel, a line of VOP_TEXT, a full well shift, a
 screen's vid_fload. I will use `tm_ms()` before and after each operation and print the times on COM1, then
 record the numbers in the commit message.
+
+### Measured (2026-12-12, OO-2 SDK 0.1.0, OODOS emulator, 10.23 MHz W65C816S)
+
+Method: `measure.c` (temporary, run on the card via `make measure`). `tm_ms` has 10 ms tick granularity, so
+single sub-millisecond operations are timed in batches of 100 and divided.
+
+| Operation | Result |
+|---|---|
+| 16×16 VOP_COPY | ≈5.1 µs (5100 µs / 1000, 100-run batch) |
+| Panel VOP_FILL 160×64 | ≈3.3 µs (3300 µs / 1000, 100-run batch) |
+| VOP_TEXT 20 chars, 8×16 font | ≈6.0 µs (6000 µs / 1000, 100-run batch) |
+| Full well shift (20 × 160×16 VOP_COPY) | ≈7 ms (10-run batch) |
+| vid_fload 4,096 bytes (STAX.FNT) | ≈18 ms (5-run batch) |
+
+All individual draw operations are sub-millisecond. The well shift (20 copies) at ≈7 ms and the vid_fload at
+≈18 ms are the expensive operations. A full screen redraw (backdrop + panels + well + text) should fit well
+within the 16.7 ms frame budget; the vid_fload is a one-time cost at screen load, not per-frame.

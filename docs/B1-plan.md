@@ -73,6 +73,24 @@ A loop's CPU time per frame, measured with `tm_ms` around the tick with nothing 
 transcript: alone, and once with a background job (`os_spawn` a trivial sleeper) running. A measurement is a record,
 not a guard (the SDLC rule), so it is printed, not asserted.
 
+### Measured (2026-12-12, OO-2 SDK 0.1.0, OODOS emulator, 10.23 MHz W65C816S)
+
+Method: `measure.c` (temporary, run on the card via `make measure`). `tm_ms` has 10 ms tick granularity, so
+sub-millisecond operations are timed in batches of 100 and divided.
+
+| Operation | Result |
+|---|---|
+| Frame loop with `vid_vsync` (60 frames) | 990 ms → **16 ms/frame** (vsync-bound) |
+| `engine_tick` alone, no vsync (1000 iters) | 910 µs avg |
+
+The frame loop is vsync-bound at 16 ms/frame (the emulated 60 Hz period). The engine tick itself costs ≈910 µs
+(≈5.5% of a frame), leaving ≈15.7 ms of headroom for drawing before the frame budget is exceeded.
+
+The background-job measurement was not taken: the card has no idle/sleep program to `proc_start`, and
+`proc_start`-ing MEASURE itself fails immediately on `vid_open` (the display is already held). The tick-only
+number (910 µs) is the relevant figure for B6's worst-frame budget: it is the CPU cost of the engine per frame
+when no video operations are running.
+
 ## Done (the plan's "Done" bullet)
 
 `make clean test` passes: `test/stax.test` boots the card, runs `STAX`, presses and holds keys (`key`, `usb`) and

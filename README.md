@@ -4,7 +4,7 @@ A falling-block puzzle game for the OO-2: a W65C816S at 10.23 MHz running OODOS 
 screen, full-resolution sprites, two SIDs and an ES5503. Ten jobs, each with its own backdrop and song, getting
 faster, then endless overtime. Tagline: STACK FAST. Written in C with the OO-2 SDK.
 
-**Status:** specified, not yet built. Everything here is the input for building it.
+**Status:** B0–B3 built (scaffold, frame/input, video foundation, engine core). B4+ in progress.
 
 | Where | What |
 | --- | --- |
