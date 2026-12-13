@@ -70,6 +70,9 @@ void          board_place(int type, int rot, int x, int y);
 unsigned char board_row_fill(int y);
 int           board_row_full(int y);
 unsigned char board_raw(int x, int y);     /* raw byte including pad; for tests */
+int           board_clear_lines(int *rows, int count);  /* B5 */
+int           board_is_empty(void);                         /* B5 */
+void          board_set_cell(int x, int y, unsigned char t); /* test helper */
 
 /* B4: SRS rotation (engine/srs.c) */
 int           srs_kick(int type, int from, int to, int x, int y);
@@ -82,7 +85,7 @@ struct game {
     unsigned char    rot;         /* 0-3 */
     signed char      px, py;      /* box bottom-left on the board */
     uint32_t         grav_acc;    /* gravity accumulator, 16.16 fixed-point */
-    unsigned char    job;         /* 1-10 */
+    unsigned char    job;         /* 1-10, keeps counting in overtime */
     unsigned char    lock_timer;  /* frames remaining, 0 = not on ground */
     unsigned char    lock_resets; /* resets used this piece, max 15 */
     signed char      lowest_y;    /* the piece's lowest row so far */
@@ -96,6 +99,13 @@ struct game {
     unsigned short   lines;
     unsigned char    state;       /* 0 = playing, 1 = paused, 2 = over */
     uint32_t         events;      /* event bits set by game_step */
+    /* B5: rules */
+    unsigned char    last_was_rot;/* 1 if the last successful action was a rotation */
+    unsigned char    b2b;         /* 1 if the previous line clear was a "difficult" clear */
+    signed char      combo;       /* consecutive line clears, -1 = none */
+    unsigned char    lock_frames; /* current lock delay (shrinks in overtime) */
+    unsigned char    clear_count; /* lines cleared this lock */
+    unsigned char    tspin;       /* 1 if this lock was a T-spin */
 };
 
 /* B4: game logic (engine/game.c) */
@@ -107,5 +117,6 @@ int           game_soft_drop(struct game *g);
 void          game_hard_drop(struct game *g);
 int           game_hold(struct game *g);
 void          game_lock(struct game *g);
+unsigned char lock_delay_for(struct game *g);  /* B5 */
 
 #endif

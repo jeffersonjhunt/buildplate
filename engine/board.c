@@ -1,4 +1,5 @@
-/* board.c: the playfield — 10x40 cells, row fill counts, collision, and placement.
+/* board.c: the playfield — 10x40 cells, row fill counts, collision, placement,
+ * and line clears.
  *
  * The board is 640 bytes: 40 rows x 16-byte stride (10 used + 6 pad). index = y * 16 + x. y 0 at the bottom,
  * increasing up. 0 empty, 1-7 the piece type. The pad columns 10-15 are never written.
@@ -66,4 +67,50 @@ int board_row_full(int y)
 unsigned char board_raw(int x, int y)
 {
     return board[y * BOARD_STRIDE + x];
+}
+
+/* B5: clear the given full rows and shift rows above downward.
+ * rows[] must be sorted descending (top to bottom) so that clearing a higher
+ * row first doesn't shift a lower target row out of position.
+ * Removing row y: rows y+1..H-1 drop by 1. row[j] = row[j+1] for j = y..H-2
+ * (bottom to top to avoid overwriting), new top row is empty. */
+int board_clear_lines(int *rows, int count)
+{
+    int r, i, x;
+    for (r = 0; r < count; r++) {
+        int y = rows[r];
+        /* rows above y fall down by 1: row[j] = row[j+1], bottom to top */
+        for (i = y; i < (int)BOARD_H - 1; i++) {
+            for (x = 0; x < (int)BOARD_W; x++) {
+                board[i * BOARD_STRIDE + x] = board[(i + 1) * BOARD_STRIDE + x];
+            }
+            row_fill[i] = row_fill[i + 1];
+        }
+        /* new top row is empty */
+        for (x = 0; x < (int)BOARD_W; x++) {
+            board[((int)BOARD_H - 1) * BOARD_STRIDE + x] = 0;
+        }
+        row_fill[(int)BOARD_H - 1] = 0;
+    }
+    return count;
+}
+
+/* B5: 1 if the board is completely empty. */
+int board_is_empty(void)
+{
+    int y;
+    for (y = 0; y < (int)BOARD_H; y++) {
+        if (row_fill[y] > 0) return 0;
+    }
+    return 1;
+}
+
+/* Test helper: set a single cell directly (bypasses piece shapes). */
+void board_set_cell(int x, int y, unsigned char type)
+{
+    if (x < 0 || x >= (int)BOARD_W || y < 0 || y >= (int)BOARD_H) return;
+    if (board[y * BOARD_STRIDE + x] == 0) {
+        row_fill[y]++;
+    }
+    board[y * BOARD_STRIDE + x] = type;
 }
