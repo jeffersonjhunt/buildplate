@@ -308,6 +308,367 @@ static void test_board_cell_obb(void)
     CHECK(board_cell(9, 39) == 0, "board_cell: empty board (9,39) is 0");
 }
 
+/* --- B4: SRS kick table verification ---
+ * Spot-check known kick offsets against the SRS reference. */
+static void test_srs_kick_table(void)
+{
+    /* JLSTZ 0->R: kicks should be (0,0)(-1,0)(-1,1)(0,-2)(-1,-2) */
+    CHECK(KICK_JLSTZ[0*4+1][0].dx == 0 && KICK_JLSTZ[0*4+1][0].dy == 0,
+          "SRS: JLSTZ 0->R kick 0 is (0,0)");
+    CHECK(KICK_JLSTZ[0*4+1][1].dx == -1 && KICK_JLSTZ[0*4+1][1].dy == 0,
+          "SRS: JLSTZ 0->R kick 1 is (-1,0)");
+    CHECK(KICK_JLSTZ[0*4+1][2].dx == -1 && KICK_JLSTZ[0*4+1][2].dy == 1,
+          "SRS: JLSTZ 0->R kick 2 is (-1,1)");
+    CHECK(KICK_JLSTZ[0*4+1][3].dx == 0 && KICK_JLSTZ[0*4+1][3].dy == -2,
+          "SRS: JLSTZ 0->R kick 3 is (0,-2)");
+    CHECK(KICK_JLSTZ[0*4+1][4].dx == -1 && KICK_JLSTZ[0*4+1][4].dy == -2,
+          "SRS: JLSTZ 0->R kick 4 is (-1,-2)");
+
+    /* JLSTZ 0->L: kicks should be (0,0)(1,0)(1,1)(0,-2)(1,-2) */
+    CHECK(KICK_JLSTZ[0*4+3][1].dx == 1 && KICK_JLSTZ[0*4+3][1].dy == 0,
+          "SRS: JLSTZ 0->L kick 1 is (1,0)");
+
+    /* I 0->R: kicks should be (0,0)(-2,0)(1,0)(-2,-1)(1,2) */
+    CHECK(KICK_I[0*4+1][1].dx == -2 && KICK_I[0*4+1][1].dy == 0,
+          "SRS: I 0->R kick 1 is (-2,0)");
+    CHECK(KICK_I[0*4+1][3].dx == -2 && KICK_I[0*4+1][3].dy == -1,
+          "SRS: I 0->R kick 3 is (-2,-1)");
+    CHECK(KICK_I[0*4+1][4].dx == 1 && KICK_I[0*4+1][4].dy == 2,
+          "SRS: I 0->R kick 4 is (1,2)");
+
+    /* Unused transitions are all zeros */
+    CHECK(KICK_JLSTZ[0*4+2][0].dx == 0 && KICK_JLSTZ[0*4+2][4].dy == 0,
+          "SRS: unused transition 0->2 is all zeros");
+}
+
+/* --- B4: srs_kick returns the first fitting kick --- */
+static void test_srs_kick_basic(void)
+{
+    board_clear();
+
+    /* T at center of empty board: kick 0 (0,0) should always fit */
+    CHECK(srs_kick(PT_T, ROT_0, ROT_R, 4, 20) == 0,
+          "srs_kick: T 0->R at center uses kick 0");
+
+    /* T at left wall: kick 0 (0,0) might fail, kick 1 (-1,0) shifts left (worse).
+     * Actually at x=0, the T in ROT_R has cells at (1,0)(1,1)(2,1)(1,2) relative to box.
+     * Box at x=0: cells at board x=1,1,2,1. All in bounds. So kick 0 fits. */
+    CHECK(srs_kick(PT_T, ROT_0, ROT_R, 0, 10) == 0,
+          "srs_kick: T 0->R at left wall still uses kick 0 (fits)");
+
+    /* O piece: no kicks, just fit test */
+    CHECK(srs_kick(PT_O, ROT_0, ROT_R, 4, 20) == 0,
+          "srs_kick: O always uses kick 0 (no kicks)");
+}
+
+/* --- B4: srs_kick_180 --- */
+static void test_srs_kick_180(void)
+{
+    board_clear();
+
+    /* T at center: 180° should fit in place */
+    CHECK(srs_kick_180(PT_T, ROT_0, 4, 20) == 0,
+          "srs_kick_180: T 0->2 at center fits");
+
+    /* T at left wall: 180° might not fit (depends on shape) */
+    /* T rot 0 at x=0: cells at (1,0)(0,1)(1,1)(2,1). rot 2: cells at (0,1)(1,1)(2,1)(1,2).
+     * At x=0: rot 2 cells at board x=0,1,2,1. All in bounds. So it fits. */
+    CHECK(srs_kick_180(PT_T, ROT_0, 0, 10) == 0,
+          "srs_kick_180: T 0->2 at left wall fits");
+}
+
+/* --- B4: spawn position --- */
+static void test_spawn_position(void)
+{
+    struct game g;
+    game_init(&g, 1, 1234);
+
+    /* All pieces spawn at px=3 */
+    CHECK(g.px == 3, "spawn: box x is 3");
+    CHECK(g.rot == ROT_0, "spawn: rotation is 0");
+    CHECK(g.state == 0, "spawn: state is playing");
+    CHECK(g.type >= 1 && g.type < PT_N, "spawn: valid piece type");
+
+    /* The piece's lowest cell should be at row 19 (after the immediate drop).
+     * Spawn at row 20, then drop one row to 19. */
+    {
+        int i, min_cy = 99;
+        for (i = 0; i < 4; i++) {
+            int cy = g.py + SHAPES[g.type][ROT_0][i].dy;
+            if (cy < min_cy) min_cy = cy;
+        }
+        CHECK(min_cy == 19, "spawn: lowest cell at row 19 (after drop)");
+    }
+}
+
+/* --- B4: game_shift moves the piece --- */
+static void test_shift(void)
+{
+    struct game g;
+    int old_px;
+    game_init(&g, 1, 1234);
+    old_px = g.px;
+
+    /* Shift right */
+    CHECK(game_shift(&g, 1) == 1, "shift: right move succeeds");
+    CHECK(g.px == old_px + 1, "shift: px incremented");
+    CHECK(g.events & (1u << 0), "shift: EV_SHIFT event set");
+
+    /* Shift left back */
+    CHECK(game_shift(&g, -1) == 1, "shift: left move succeeds");
+    CHECK(g.px == old_px, "shift: px restored");
+}
+
+/* --- B4: shift blocked by wall --- */
+static void test_shift_wall(void)
+{
+    struct game g;
+    game_init(&g, 1, 1234);
+    g.px = -3;  /* force near left wall: I at x=-3 has cells at x=-3..0, x=-3 out of bounds */
+    /* Actually let's just shift left until blocked */
+    game_init(&g, 1, 1234);
+    {
+        int i;
+        for (i = 0; i < 20; i++) game_shift(&g, -1);
+    }
+    /* Now at the leftmost position; one more should fail */
+    CHECK(game_shift(&g, -1) == 0, "shift: blocked at left wall");
+}
+
+/* --- B4: rotation --- */
+static void test_rotate(void)
+{
+    struct game g;
+    game_init(&g, 1, 1234);
+    g.px = 4; g.py = 20;  /* center of board */
+
+    CHECK(game_rotate(&g, 1) == 1, "rotate: CW succeeds");
+    CHECK(g.rot == ROT_R, "rotate: rot is R after CW");
+
+    CHECK(game_rotate(&g, -1) == 1, "rotate: CCW succeeds");
+    CHECK(g.rot == ROT_0, "rotate: rot is 0 after CCW");
+
+    /* 180° */
+    CHECK(game_rotate(&g, 0) == 1, "rotate: 180 succeeds");
+    CHECK(g.rot == ROT_2, "rotate: rot is 2 after 180");
+}
+
+/* --- B4: gravity at job 1 --- */
+static void test_gravity_job1(void)
+{
+    struct game g;
+    game_init(&g, 1, 1234);
+    g.px = 4; g.py = 30;  /* mid-board, room to fall */
+    g.grav_acc = 0;
+    g.lock_timer = 0;
+    g.lowest_y = 30;
+
+    /* Job 1 gravity is 1092 (16.16). 65536/1092 = 59.99, so 60 frames for 1 row.
+     * After 30 frames: 32760 < 65536, no drop. */
+    {
+        int i;
+        for (i = 0; i < 30; i++) game_step(&g, 0, 0);
+        CHECK(g.py == 30, "gravity job1: no drop after 30 frames");
+    }
+
+    /* After 31 more frames (61 total), at least 1 row dropped */
+    {
+        int i;
+        for (i = 0; i < 31; i++) game_step(&g, 0, 0);
+        CHECK(g.py < 30, "gravity job1: dropped at least 1 row after 61 frames");
+    }
+}
+
+/* --- B4: gravity at job 10 is much faster --- */
+static void test_gravity_job10(void)
+{
+    struct game g;
+    game_init(&g, 10, 1234);
+    g.px = 4; g.py = 30;
+    g.grav_acc = 0;
+    g.lock_timer = 0;
+    g.lowest_y = 30;
+
+    /* Job 10 gravity is 154742 (16.16) = ~2.36 rows/frame.
+     * After 10 frames, should have dropped at least 20 rows. */
+    {
+        int i;
+        for (i = 0; i < 10; i++) game_step(&g, 0, 0);
+        CHECK(g.py < 15, "gravity job10: dropped >14 rows in 10 frames");
+    }
+}
+
+/* --- B4: soft drop is faster than gravity --- */
+static void test_soft_drop(void)
+{
+    struct game g;
+    game_init(&g, 1, 1234);
+    g.px = 4; g.py = 30;
+    g.grav_acc = 0;
+    g.lock_timer = 0;
+    g.lowest_y = 30;
+
+    {
+        int i;
+        for (i = 0; i < 10; i++) game_step(&g, ACT_DOWN, 0);
+        CHECK(g.py <= 20, "soft drop: dropped >=10 rows in 10 frames at job 1");
+        CHECK(g.score > 0, "soft drop: score increased");
+    }
+}
+
+/* --- B4: hard drop locks immediately --- */
+static void test_hard_drop(void)
+{
+    struct game g;
+    game_init(&g, 1, 1234);
+    g.px = 4; g.py = 30;
+    g.grav_acc = 0;
+    g.lock_timer = 0;
+    g.lowest_y = 30;
+
+    {
+        uint32_t score_before = g.score;
+        game_hard_drop(&g);
+        CHECK(g.events & (1u << 2), "hard drop: EV_HARD event set");
+        CHECK(g.events & (1u << 3), "hard drop: EV_LOCK event set");
+        CHECK(g.score > score_before, "hard drop: score increased (2/row)");
+        /* A new piece should have spawned */
+        CHECK(g.py > 15, "hard drop: new piece spawned high");
+    }
+}
+
+/* --- B4: lock delay --- */
+static void test_lock_delay(void)
+{
+    struct game g;
+    game_init(&g, 1, 1234);
+    g.px = 4; g.py = 0;  /* on the floor */
+    g.grav_acc = 0;
+
+    /* First frame on the floor: lock_timer should be set to LOCK_FRAMES */
+    game_step(&g, 0, 0);
+    CHECK(g.lock_timer == LOCK_FRAMES || g.lock_timer == LOCK_FRAMES - 1,
+          "lock delay: timer set on ground contact");
+
+    /* After LOCK_FRAMES frames without movement, the piece should lock */
+    {
+        int i;
+        unsigned char type_before = g.type;
+        for (i = 0; i < LOCK_FRAMES; i++) game_step(&g, 0, 0);
+        CHECK(g.type != type_before || g.py > 19,
+              "lock delay: piece locked after LOCK_FRAMES frames");
+    }
+}
+
+/* --- B4: lock delay resets on shift, capped at 15 --- */
+static void test_lock_resets(void)
+{
+    struct game g;
+    game_init(&g, 1, 1234);
+    g.px = 4; g.py = 0;
+    g.grav_acc = 0;
+    g.lock_timer = LOCK_FRAMES;
+    g.lock_resets = 0;
+
+    /* 15 shifts should reset the timer each time */
+    {
+        int i;
+        for (i = 0; i < 15; i++) {
+            game_step(&g, 0, 0);  /* let the timer advance one frame */
+            game_shift(&g, (i % 2) ? -1 : 1);
+        }
+        CHECK(g.lock_resets == 15, "lock resets: 15 resets used");
+    }
+
+    /* 16th shift should NOT reset (cap reached) */
+    {
+        unsigned char timer_before;
+        game_step(&g, 0, 0);  /* let the timer advance */
+        timer_before = g.lock_timer;
+        game_shift(&g, 1);
+        CHECK(g.lock_timer == timer_before || g.lock_timer < LOCK_FRAMES,
+              "lock resets: 16th shift does not reset timer");
+    }
+}
+
+/* --- B4: hold --- */
+static void test_hold(void)
+{
+    struct game g;
+    unsigned char type_before;
+    game_init(&g, 1, 1234);
+    type_before = g.type;
+
+    CHECK(g.hold_type == 0, "hold: no held piece initially");
+    CHECK(game_hold(&g) == 1, "hold: first hold succeeds");
+    CHECK(g.hold_type == type_before, "hold: previous piece now held");
+    CHECK(g.hold_used == 1, "hold: hold_used set");
+
+    /* Second hold should fail */
+    CHECK(game_hold(&g) == 0, "hold: second hold fails");
+}
+
+/* --- B4: hold swap --- */
+static void test_hold_swap(void)
+{
+    struct game g;
+    unsigned char type1;
+    game_init(&g, 1, 1234);
+    type1 = g.type;
+    game_hold(&g);
+    CHECK(g.type != type1, "hold swap: new piece differs from original");
+    CHECK(g.hold_type == type1, "hold swap: first piece held");
+}
+
+/* --- B4: score saturation --- */
+static void test_score_saturation(void)
+{
+    struct game g;
+    game_init(&g, 1, 1234);
+    g.score = SCORE_MAX;
+
+    /* Hard drop from row 0: 0 rows, 0 points. Score should stay at max. */
+    g.px = 4; g.py = 0;
+    g.lock_timer = 0;
+    game_hard_drop(&g);
+    CHECK(g.score == SCORE_MAX, "score: saturates at 99,999,999");
+}
+
+/* --- B4: pause --- */
+static void test_pause(void)
+{
+    struct game g;
+    game_init(&g, 1, 1234);
+    g.px = 4; g.py = 39;
+
+    CHECK(g.state == 0, "pause: initially playing");
+    game_step(&g, 0, ACT_PAUSE);
+    CHECK(g.state == 1, "pause: state is paused");
+
+    /* While paused, gravity should not run */
+    {
+        int i, py_before;
+        py_before = g.py;
+        for (i = 0; i < 10; i++) game_step(&g, 0, 0);
+        CHECK(g.py == py_before, "pause: no gravity while paused");
+        CHECK(g.state == 1, "pause: still paused");
+    }
+}
+
+/* --- B4: queue_next maintains 5 pieces --- */
+static void test_queue(void)
+{
+    struct game g;
+    int i, nonzero = 0;
+    game_init(&g, 1, 1234);
+
+    /* All 5 queue slots should be filled (1-7) */
+    for (i = 0; i < 5; i++) {
+        if (g.queue[i] >= 1 && g.queue[i] < PT_N) nonzero++;
+    }
+    CHECK(nonzero == 5, "queue: all 5 slots filled with valid pieces");
+}
+
 int main(void)
 {
     printf("staxtest: engine tests\n");
@@ -324,6 +685,26 @@ int main(void)
     test_pad_columns();
     test_row_fill();
     test_board_cell_obb();
+
+    /* B4 tests */
+    test_srs_kick_table();
+    test_srs_kick_basic();
+    test_srs_kick_180();
+    test_spawn_position();
+    test_shift();
+    test_shift_wall();
+    test_rotate();
+    test_gravity_job1();
+    test_gravity_job10();
+    test_soft_drop();
+    test_hard_drop();
+    test_lock_delay();
+    test_lock_resets();
+    test_hold();
+    test_hold_swap();
+    test_score_saturation();
+    test_pause();
+    test_queue();
 
     printf("staxtest: %d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;

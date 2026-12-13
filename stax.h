@@ -45,4 +45,19 @@ extern const struct cell SHAPES[PT_N][ROT_N][4];
 /* The box size for each piece: 4 for I and O, 3 for the rest. */
 extern const unsigned BOX[PT_N];
 
+/* B4: SRS kick offsets. */
+struct kick {
+    signed char dx;
+    signed char dy;
+};
+
+/* The SRS kick tables, flat: index = from*4+to, 5 kicks each. 16 entries (only 8 used). */
+extern const struct kick KICK_JLSTZ[16][5];
+extern const struct kick KICK_I[16][5];
+
+/* B4: lock delay, in frames (0.5 s at 60 Hz). */
+#define LOCK_FRAMES   30u
+#define LOCK_MAX_RESETS 15u
+#define SCORE_MAX     99999999uL
+
 #endif

@@ -11,7 +11,7 @@ OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and READM
 
 NAME   := STAX
 SRC    := src/stax.c src/engine.c src/input.c render/screen.c \
-          engine/pieces.c engine/rng.c engine/board.c
+          engine/pieces.c engine/rng.c engine/board.c engine/srs.c engine/game.c
 CFLAGS := -t oodos -O --warnings-as-errors -I. -Isrc -Irender
 B      := build
 
@@ -19,7 +19,8 @@ TESTS  := test/stax.test test/engine.test
 ENGINE := 1
 
 # STAXTEST: the engine test program, built from the engine's sources and test/staxtest.c.
-STAXTEST_SRC := test/staxtest.c engine/pieces.c engine/rng.c engine/board.c
+STAXTEST_SRC := test/staxtest.c engine/pieces.c engine/rng.c engine/board.c \
+                engine/srs.c engine/game.c src/engine.c
 
 all: $(B)/$(NAME).816
 

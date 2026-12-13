@@ -23,6 +23,7 @@ enum {
     ACT_HOLD     = 1u << 6,
     ACT_PAUSE    = 1u << 7,
     ACT_QUIT     = 1u << 8,
+    ACT_ROT_180  = 1u << 9,
 };
 
 /* DAS and ARR, in milliseconds (docs/B1-plan.md, question 3): how long a key is held before it first repeats, and
@@ -69,5 +70,42 @@ void          board_place(int type, int rot, int x, int y);
 unsigned char board_row_fill(int y);
 int           board_row_full(int y);
 unsigned char board_raw(int x, int y);     /* raw byte including pad; for tests */
+
+/* B4: SRS rotation (engine/srs.c) */
+int           srs_kick(int type, int from, int to, int x, int y);
+int           srs_kick_180(int type, int from, int x, int y);
+
+/* B4: the game state. Embeds the B1 engine (frame/input). */
+struct game {
+    struct engine    eng;
+    unsigned char    type;        /* 1-7 */
+    unsigned char    rot;         /* 0-3 */
+    signed char      px, py;      /* box bottom-left on the board */
+    uint32_t         grav_acc;    /* gravity accumulator, 16.16 fixed-point */
+    unsigned char    job;         /* 1-10 */
+    unsigned char    lock_timer;  /* frames remaining, 0 = not on ground */
+    unsigned char    lock_resets; /* resets used this piece, max 15 */
+    signed char      lowest_y;    /* the piece's lowest row so far */
+    unsigned char    hold_type;   /* 0 = none, 1-7 */
+    unsigned char    hold_used;   /* 1 = hold used this piece */
+    unsigned char    queue[5];    /* next 5 pieces */
+    unsigned char    bag[7];      /* current 7-bag */
+    int              bag_left;
+    unsigned short   rng;
+    uint32_t         score;
+    unsigned short   lines;
+    unsigned char    state;       /* 0 = playing, 1 = paused, 2 = over */
+    uint32_t         events;      /* event bits set by game_step */
+};
+
+/* B4: game logic (engine/game.c) */
+void          game_init(struct game *g, unsigned char job, unsigned short rng_seed);
+void          game_step(struct game *g, uint32_t held, uint32_t pressed);
+int           game_shift(struct game *g, int dir);
+int           game_rotate(struct game *g, int dir);   /* 1=CW, -1=CCW, 0=180 */
+int           game_soft_drop(struct game *g);
+void          game_hard_drop(struct game *g);
+int           game_hold(struct game *g);
+void          game_lock(struct game *g);
 
 #endif
