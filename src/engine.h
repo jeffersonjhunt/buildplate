@@ -117,6 +117,7 @@ int           game_soft_drop(struct game *g);
 void          game_hard_drop(struct game *g);
 int           game_hold(struct game *g);
 void          game_lock(struct game *g);
+int           game_ghost_y(struct game *g);    /* B6: the lowest py the piece reaches by dropping */
 unsigned char lock_delay_for(struct game *g);  /* B5 */
 
 #endif

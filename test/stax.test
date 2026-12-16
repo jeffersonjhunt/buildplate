@@ -1,74 +1,80 @@
-# STAX, unit B2: the video foundation. The play screen's static parts (header, panels, well, footer) are drawn
-# and shown; the test checks pixels at known points, then runs the B1 input checks.
+# STAX, unit B6: the play screen. Boots the title, starts a game (job card, countdown, playing), and
+# checks the play screen's pixels: the chrome (header, well, panels, footer), pause (the well blanked),
+# resume, and quit. Then runs the -T replay and checks its golden.
 #
-# Pixel checks (RGB444, three hex digits $RGB):
-#   header bg (16,16) = 111
-#   header line (16,31) = 443
-#   well playfield (248,104) = 211
-#   grid dot (255,111) = 322
-#   footer bg (16,464) = 111
-#   footer line (16,448) = 443
-#   backdrop (10,200) = 111 (plain, until B7 loads the real ones)
-#   sliver cell (248,88) = 111
-#   HOLD panel bg (100,120) = 111
-#   SHIFT panel bg (100,250) = 111
-#   NEXT panel bg (500,150) = 111
-#   well frame (224,100) = 211
+# Timing: oo2-test's `sleep N` is N ms of machine time; `pixel` reads the last finished frame, so a screen
+# change is visible only after the next vertical blank (~34 ms). `sleep 100` after any screen change.
+#
+# Pixel colours (RGB444, three hex digits $RGB, the high nibble of each channel):
+#   C_PANEL 111, C_WELL 211, C_GRIDL 322, C_LINE 443, C_LABEL 998, C_TEXT EDD, C_ACCENT C50
+
 fail stax: error
 wait SYSTEM:/>
 usb STAX\r
 wait stax: ready
 
-# Pixel checks: the static play screen
+# Title: a plain backdrop (C_PANEL) with the plate and "PRESS START TO BEGIN".
+sleep 100
+pixel 16 16 111
+pixel 16 300 111
+
+# Start a game: Right from the title goes to the job card (a band at y 340-431 in C_WELL). The transition takes
+# two flips (the engine's first draw, then the job card's own), so settle a full ~400 ms: the job card's band is
+# only on the visible frame from the second flip. The job card runs 120 frames, so this is well inside it.
+# The key down and up are a full frame apart (sleep 150, longer than the ~105 ms frame) so the press is
+# registered; a rapid down/up coalesces within one frame and is lost.
+key down right
+sleep 150
+key up right
+sleep 400
+pixel 16 380 211
+pixel 16 340 443
+pixel 620 380 211
+
+# Skip the job card (any key) to the countdown; the chrome is over the well's playfield. The skip's key has to be
+# polled, and the countdown's first draw has to flip, so settle ~500 ms before the well is on the visible frame.
+key down x
+sleep 150
+key up x
+sleep 500
+pixel 248 104 211
+
+# Wait for the countdown (180 frames) to finish and the game to start playing. At the current frame rate the
+# countdown is long; this is a measurement, not a pinned time (it is revisited when the frame rate rises).
+sleep 20000
 pixel 16 16 111
 pixel 16 31 443
 pixel 248 104 211
-pixel 255 111 322
-pixel 16 464 111
-pixel 16 448 443
-pixel 10 200 111
-pixel 248 88 111
 pixel 100 120 111
 pixel 100 250 111
-pixel 500 150 111
-pixel 224 100 211
+pixel 620 150 111
+pixel 16 464 111
+pixel 16 448 443
 
-# Input checks (from B1)
-key down right
-wait held=0002 pressed=0002
-key up right
-sleep 50
-wait held=0000 pressed=0000
-
-key down left
-wait held=0001 pressed=0001
-key up left
-sleep 50
-wait held=0000 pressed=0000
-
-key down x
-wait held=0008 pressed=0008
-key up x
-sleep 50
-wait held=0000 pressed=0000
-key down c
-wait held=0040 pressed=0040
-key up c
-sleep 50
-wait held=0000 pressed=0000
-key down space
-wait held=0020 pressed=0020
-key up space
-sleep 50
-wait held=0000 pressed=0000
+# Pause: the well is blanked (the playfield returns to the backdrop's C_PANEL).
 key down p
-wait held=0080 pressed=0080
+sleep 150
 key up p
-sleep 50
-wait held=0000 pressed=0000
+sleep 100
+pixel 248 104 111
 
+# Resume (P again) goes back to the countdown; let it play out.
+key down p
+sleep 150
+key up p
+sleep 20000
+pixel 248 104 211
+
+# Quit from play (Esc) ends the game: the console prints "stax: ended" and the process returns to the shell.
 key down esc
-wait held=0100 pressed=0100
+sleep 150
+key up esc
 wait stax: ended
 wait SYSTEM:/>
-screen-shows stax: ended
+
+# The -T replay: a deterministic run whose final score and board sum are the golden. STAX-T is built with
+# -DSTAX_T so its main always runs the replay (the emulator's usb does not pass a command line to proc_args,
+# so the -T is selected by the binary, not an argument).
+usb STAX-T\r
+wait stax: -T score 181 sum 100
+wait SYSTEM:/>

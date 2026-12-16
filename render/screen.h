@@ -1,9 +1,10 @@
-/* screen.h: the video foundation — surfaces, the draw list, the flip, and the static play screen.
+/* screen.h: the video foundation — surfaces, the frame's draw list, the flip, and the sprite entries.
  *
  * The screen is one direct 640 layer, double-buffered: layer 0 of type VLT_DIRECT640, reading one of two
  * 640x480 RGB444 surfaces. The flip is vid_layer naming the other surface, which takes effect at the next
  * vertical blank. Every change to the picture is a draw command appended to the frame's list; each frame the
- * loop sends the list for the back screen, flips, then replays the same list on the other screen.
+ * loop sends the list for the back screen, flips, then replays the same list on the other screen, so both
+ * buffers converge. The falling piece and its ghost are full-resolution sprites; screen_sprite writes an entry.
  *
  * MIT licence: see TRADEMARKS.md. */
 #ifndef STAX_SCREEN_H
@@ -11,26 +12,76 @@
 
 #include <os.h>
 
+/* The frame's draw list, replayed on the other screen after the flip. A command's arguments are up to 45
+ * bytes (VOP_TEXT carries 15 + count, and count is clamped to 30 in screen_text). */
+#define LIST_ARGMAX 45u
+
+/* The list's budget: the frame's draw list. With the chrome drawn once per game (draw_frame_full) the steady-
+ * state frame holds only the well's blit and the parts that changed (the flash and the callout on a clear, the
+ * HUD/HOLD/NEXT on their events): a few commands, under the spec's 2 KB. The one-time draw_frame_full frame
+ * (the resume, the first countdown after the job card) holds the whole chrome plus the well, the HUD, HOLD and
+ * NEXT (~84 commands), so the list must be large enough for that. 128 x (4 + 4 + 45) bytes is about 7 KB in the
+ * screen's BSS. */
+#define LIST_MAX 128u
+
+/* A single draw command, as the card takes it. */
+struct draw_cmd {
+    unsigned op;        /* a VOP_ */
+    unsigned arglen;    /* the arguments' bytes */
+    unsigned char args[LIST_ARGMAX];
+};
+
+/* The well's bitmap: a persistent 160x320 RGB444 surface holding the well's (the 20 visible rows') pixels.
+ * It is the well's source of truth, redrawn only when the well changes (a piece locks, a row clears), and one
+ * 160x320 copy per frame blits it to the back. The well is 10 columns x 20 rows, 16 pixels a cell. */
+#define WELL_W 160u
+#define WELL_H 320u
+
 /* The screen's surfaces and the draw list. */
 struct screen {
     unsigned scr_a, scr_b;   /* the two 640x480 RGB444 surfaces */
     unsigned sheet;          /* the UI sheet, 640 x SHEET_H RGB444 */
     unsigned font;           /* the font, 256 x 16 bytes */
-    unsigned sprimg;         /* the sprite images, 128x64 I4 (4096 bytes of 4-bit sprite data) */
+    unsigned sprimg;         /* the sprite images, I4, 4096 bytes */
+    unsigned well;           /* the well's bitmap, WELL_W x WELL_H RGB444 (the locked cells' pixels) */
     unsigned front;          /* 0: screen A is shown, 1: screen B is shown */
+    unsigned long last_vsync;/* tm_ms() at the last screen_flip's vid_vsync: the catch-up's clock origin */
+    struct draw_cmd list[LIST_MAX];
     unsigned int list_len;   /* draw commands pending */
 };
 
-/* Allocate the surfaces, load the assets, set up the layer and display. 0 or the error. */
+/* Allocate the surfaces, load the assets, set up the layer, the display (sprites on, VDF_FULL, the image
+ * surface) and the palette. 0 or the error. */
 unsigned screen_init(struct screen *s);
 
-/* Append a draw command for the back screen. 0 or E_FULL if the list is full. */
+/* Append a draw command for the back screen and send it there now. The command's destination surface is
+ * rewritten to the back (arg byte 0 for FILL/TEXT, byte 6 for COPY). 0, or E_FULL if the list is full. */
 unsigned screen_draw(struct screen *s, unsigned op, const void *args, unsigned arglen);
 
-/* Send all pending draw commands to the back screen, flip, and replay on the new back. */
+/* A one-shot VOP_COPY to named surfaces, sent now and NOT kept in the frame's list (it is not part of this
+ * frame's picture, so it is not replayed on the flip): copying into the well's bitmap (the sheet's cell
+ * textures into scr.well, or scr.well's rows shifted within itself). Same format source and destination
+ * (RGB444). 0 or the card's error. */
+unsigned screen_copy_raw(struct screen *s, unsigned src, unsigned sx, unsigned sy,
+                         unsigned dst, unsigned dx, unsigned dy, unsigned w, unsigned h);
+
+/* Flip: if anything was drawn, vid_layer names the back (effective at the next vertical blank), then the
+ * vertical blank, then the list is replayed on the new back so both buffers converge. If nothing was drawn
+ * the flip is skipped and only the blank is waited for. 0 or the error. */
 unsigned screen_flip(struct screen *s);
 
-/* Draw the play screen's static parts (header, panels, empty well, footer) over a plain backdrop. */
-unsigned screen_play_static(struct screen *s);
+/* The surfaces the layer shows (front) and the one the loop draws to (back). */
+unsigned screen_front_surf(const struct screen *s);
+unsigned screen_back_surf(const struct screen *s);
+
+/* Write one sprite entry (the card's 8-byte layout, little-endian) at index `n`: image `image` (a 256-byte
+ * unit), at screen pixels (x, y), depth `depth` (0 hides it), palette group `palofs`. Full resolution. */
+void screen_sprite(struct screen *s, unsigned n, unsigned image, unsigned x, unsigned y,
+                   unsigned depth, unsigned palofs);
+
+/* The two-half font: a string at (x, y), 16 pixels a glyph, one colour. The face is a 5x7 design drawn 2x in
+ * a 16x16 cell; the font's left halves are at codes 32-126 and its right halves at 160-254, so each
+ * character is two 8-pixel VOP_TEXT glyphs, the left at x and the right at x+8. */
+unsigned screen_text(struct screen *s, unsigned x, unsigned y, unsigned fg, const char *str);
 
 #endif

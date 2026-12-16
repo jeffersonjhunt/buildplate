@@ -9,22 +9,7 @@
  */
 #include "engine.h"
 #include "gravity.h"
-
-/* Event bits, set by game_step, read by render/sound. */
-enum {
-    EV_SHIFT    = 1u << 0,
-    EV_ROTATE   = 1u << 1,
-    EV_HARD     = 1u << 2,
-    EV_LOCK     = 1u << 3,
-    EV_HOLD     = 1u << 4,
-    EV_CLEAR    = 1u << 5,
-    EV_SPAWN    = 1u << 6,
-    EV_TSPIN    = 1u << 7,
-    EV_B2B      = 1u << 8,
-    EV_COMBO    = 1u << 9,
-    EV_NEWJOB   = 1u << 10,
-    EV_GAMEOVER = 1u << 11,
-};
+#include "events.h"
 
 /* gravity_for: the job's speed as 16.16 fixed-point rows per frame.
  * Zero-based table, clamped to job 10 for overtime. */
@@ -464,6 +449,17 @@ void game_lock(struct game *g)
         g->state = 2;
         g->events |= EV_GAMEOVER;
     }
+}
+
+/* game_ghost_y: the lowest py the piece can reach by dropping straight down (where the ghost and a hard
+ * drop would land). From the piece's position, move down until the next row collides; return that py. */
+int game_ghost_y(struct game *g)
+{
+    int y = g->py;
+    while (!board_collides(g->type, g->rot, g->px, y - 1)) {
+        y--;
+    }
+    return y;
 }
 
 /* game_step: run exactly one 60 Hz frame of game logic. */

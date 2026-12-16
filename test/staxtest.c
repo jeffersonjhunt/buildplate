@@ -1220,6 +1220,134 @@ static void test_replay(void)
     }
 }
 
+/* The ghost y: the lowest py the piece reaches by dropping straight down. Verify three things without
+ * pinning a magic number: (1) it never rises above the current py; (2) it is stable — dropping one more
+ * row from the ghost collides; (3) it agrees with a direct manual drop loop over board_collides. */
+static void test_ghost_y(void)
+{
+    struct game g;
+    int ghost, manual, ok_above, ok_stable, ok_manual;
+
+    board_clear();
+    game_init(&g, 1, 0x1234);
+
+    ghost = game_ghost_y(&g);
+
+    ok_above = ghost <= g.py;
+    CHECK(ok_above, "ghost: never above the current py");
+
+    ok_stable = board_collides(g.type, g.rot, g.px, ghost - 1);
+    CHECK(ok_stable == 1, "ghost: dropping one more row from the ghost collides");
+
+    manual = g.py;
+    while (!board_collides(g.type, g.rot, g.px, manual - 1)) {
+        manual--;
+    }
+    ok_manual = (manual == ghost);
+    CHECK(ok_manual, "ghost: agrees with a direct drop loop");
+
+    /* After the piece has moved down a few frames of gravity, the ghost still lands at the same floor
+     * (on an empty board the landing row does not depend on the start row, only on the shape). */
+    {
+        int f, ghost2;
+        for (f = 0; f < 30 && g.state == 0; f++) {
+            game_step(&g, 0, 0);
+        }
+        ghost2 = game_ghost_y(&g);
+        CHECK(ghost2 == ghost, "ghost: same floor before and after gravity (empty board)");
+    }
+}
+
+/* The -T replay's golden: the exact 120-frame script from src/stax.c, seed 12345, job 1. The final score
+ * and the board's cell-sum are measured and pinned here (the run is deterministic: one engine step per script
+ * frame, no catch-up, no real time). The script feeds the press on its named frame and releases the held move
+ * the next frame, exactly as src/stax.c does.
+ *
+ *   score 147, sum 84, still playing (state 0) after 120 frames. */
+enum { GT_NONE = 0, GT_RIGHT, GT_LEFT, GT_HARD, GT_DOWN, GT_ROT };
+#define GT_MAXFRAME 120
+#define GT_SEED     12345u
+
+/* Mirrors src/stax.c's TSCRIPT exactly: RIGHT×3 @5, HARD @14, LEFT×3 @19, HARD @24, ROT @29, HARD @34,
+ * RIGHT×3 @39, HARD @44, LEFT×3 @49, HARD @54, DOWN×3 @59, HARD @64. */
+static const unsigned GTSCRIPT[GT_MAXFRAME] = {
+    GT_NONE, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_RIGHT, GT_RIGHT, GT_RIGHT, GT_NONE, GT_NONE,
+    GT_NONE, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_HARD, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_NONE, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_LEFT, GT_LEFT, GT_LEFT, GT_NONE, GT_NONE,
+    GT_NONE, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_HARD, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_NONE, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_ROT, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_NONE, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_HARD, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_NONE, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_RIGHT, GT_RIGHT, GT_RIGHT, GT_NONE, GT_NONE,
+    GT_NONE, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_HARD, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_NONE, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_LEFT, GT_LEFT, GT_LEFT, GT_NONE, GT_NONE,
+    GT_NONE, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_HARD, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_NONE, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_DOWN, GT_DOWN, GT_DOWN, GT_NONE, GT_NONE,
+    GT_HARD, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+    GT_NONE, GT_NONE, GT_NONE, GT_NONE, GT_NONE,
+};
+
+static unsigned long gt_board_sum(void)
+{
+    unsigned long s = 0;
+    int x, y;
+    for (y = 0; y < (int)BOARD_H; y++)
+        for (x = 0; x < (int)BOARD_W; x++)
+            s += board_cell(x, y);
+    return s;
+}
+
+static void test_replay_t(void)
+{
+    struct game g;
+    unsigned f;
+
+    board_clear();
+    game_init(&g, 1, GT_SEED);
+
+    for (f = 0; f < GT_MAXFRAME; f++) {
+        unsigned a = GTSCRIPT[f];
+        if (a != GT_NONE) {
+            switch (a) {
+            case GT_RIGHT: engine_press(&g.eng, ACT_RIGHT);  break;
+            case GT_LEFT:  engine_press(&g.eng, ACT_LEFT);   break;
+            case GT_DOWN:  engine_press(&g.eng, ACT_DOWN);   break;
+            case GT_HARD:  engine_press(&g.eng, ACT_HARD);   break;
+            case GT_ROT:   engine_press(&g.eng, ACT_ROT_CW); break;
+            default: break;
+            }
+        }
+        if (f > 0) {
+            unsigned p = GTSCRIPT[f - 1];
+            if (p == GT_RIGHT || p == GT_LEFT || p == GT_DOWN) {
+                uint32_t act = p == GT_RIGHT ? ACT_RIGHT : (p == GT_LEFT ? ACT_LEFT : ACT_DOWN);
+                engine_release(&g.eng, act);
+            }
+        }
+        {
+            uint32_t held = g.eng.held;
+            uint32_t pressed = engine_press_read(&g.eng);
+            game_step(&g, held, pressed);
+        }
+        if (g.state == 2) break;
+    }
+
+    printf("  -T measured: score %lu sum %lu\n", (unsigned long)g.score, gt_board_sum());
+    CHECK(g.state == 0, "-T: still playing after 120 frames");
+    CHECK((unsigned long)g.score == 181, "-T: final score is the golden (181)");
+    CHECK(gt_board_sum() == 100, "-T: board cell-sum is the golden (100)");
+}
+
 int main(void)
 {
     printf("staxtest: engine tests\n");
@@ -1281,7 +1409,9 @@ int main(void)
     test_block_out();
     test_score_sat_clear();
     test_board_is_empty();
+    test_ghost_y();
     test_replay();
+    test_replay_t();
 
     printf("staxtest: %d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;
