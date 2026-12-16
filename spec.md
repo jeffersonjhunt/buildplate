@@ -167,7 +167,7 @@ Base points are multiplied by the current job number (the job before the clear; 
 
 **Score ceiling:** points with no line clear (zero-line T-spins, drop points) are unbounded, so only the 99,999,999 cap limits the score. For reference, line clears alone at the moment the 100th line clears (end of job 10, started at job 1): about 660,000 in theory (every clear a back-to-back T-spin single), about 165,000 for back-to-back four-line clears every time, and 50,000–80,000 for good play, plus combos and drop points.
 
-**T-spin detection (3-corner rule):** the last successful action was a rotation of a T piece, and at least 3 of the 4 diagonal corners of the T's 3×3 box are occupied (walls and floor count as occupied). Mini T-spins are out of scope for v1.
+**T-spin detection (3-corner rule):** the last successful action was a rotation of a T piece (any move down after it, by gravity, soft drop or a hard drop of a row or more, cancels it), and at least 3 of the 4 diagonal corners of the T's 3×3 box are occupied (walls and floor count as occupied). Mini T-spins are out of scope for v1.
 
 ### Jobs (levels)
 

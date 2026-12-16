@@ -1,8 +1,8 @@
 # One Off Stax — working here
 
 A falling-block game for the OO-2 under OODOS 2.x, `STAX`, written in C with the OO-2 SDK. The spec is
-[spec.md](spec.md), the units of work are [PLAN.md](PLAN.md), the screens are [mockups/](mockups/). Start with the
-spec, then oocs's `docs/oo2-development.md` and the OODOS 2.x Programmer's Guide.
+[spec.md](spec.md), the units of work are [PLAN.md](PLAN.md), the screens are [mockups/](mockups/). The work itself is
+tracked in Gitea (below). Start with the spec, then oocs's `docs/oo2-development.md` and the OODOS 2.x Programmer's Guide.
 
 ## Where things are
 
@@ -21,6 +21,17 @@ spec, then oocs's `docs/oo2-development.md` and the OODOS 2.x Programmer's Guide
 - **The model to copy:** oocs's `examples/starter` (its Makefile and `oo2-test` script).
 - **If the game needs something OODOS doesn't have,** write a request (what, why, what the game does without it),
   put it in `reference/`, and stop for the owner. Don't patch an OOCS repo from this one.
+
+## Where work is tracked
+
+- **In Gitea, not in this repo,** by the process in oocs's `AGENTS.md` ("Where work is tracked"): plans, the owner's
+  decisions (quoted, with the date), reviews and the backlog are issues in
+  [stax](https://git.tworivers:9443/jeffersonjhunt/stax/issues), on the
+  [STAX board](https://git.tworivers:9443/jeffersonjhunt/-/projects/2): Backlog, Next, In progress, Waiting on owner,
+  Ready to merge, Done. An issue names what it waits on (its dependencies) and its milestone.
+- Each unit of [PLAN.md](PLAN.md) has an issue. PLAN.md says what a unit is; the issue says where it stands.
+- A pull request says `Closes #<issue>`. The owner merges it.
+- Agents push and comment as their own Gitea accounts, never with the owner's key.
 
 ## How to work
 

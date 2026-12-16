@@ -1,0 +1,418 @@
+# STAX-S, the game with a fixed seed, so the pieces come in a known order (L, J, Z, I, T, O, S, ...): what a player
+# sees on the screen, a fault in any of which left the game unplayable with every other test passing.
+#
+# A well cell (column c, row r from the bottom) is at x = 240 + 16c, y = 96 + 16(19 - r); the pixel 13,13 into a block
+# is its lower face: L B40, J 35E, Z E31, I 1BC; an empty cell's is 211. A ghost's outline is its piece's light
+# colour. A letter is two glyphs, 16 pixels wide. `sleep` is machine time, and a key is held a few frames.
+
+fail stax: error
+wait SYSTEM:/>
+usb STAX-S\r
+wait stax: ready
+sleep 300
+
+# Start; skip the job card. In the countdown the piece stands still at its spawn.
+key down space
+sleep 50
+key up space
+sleep 400
+key down x
+sleep 50
+key up x
+sleep 400
+
+# The L: flat side down, its nub up and to the right, above the well's top row.
+pixel 301 109 B40
+pixel 317 109 B40
+pixel 333 109 B40
+pixel 333 93 B40
+pixel 301 93 111
+
+# Its ghost, the same way up, on the floor: the corners of the box it makes.
+pixel 288 400 FA6
+pixel 320 384 FA6
+pixel 288 384 211
+
+# Letters, of OUTPUT: the O, both halves and the gap in it; the U beside it.
+pixel 51 213 998
+pixel 59 213 998
+pixel 55 213 111
+pixel 67 213 998
+pixel 75 213 998
+
+# The P, whose halves differ: a stem on the left, a bowl on the right with nothing under it.
+pixel 99 213 998
+pixel 107 213 998
+pixel 99 219 998
+pixel 107 219 111
+
+# NEXT: the J first, its nub up and to the left.
+pixel 501 109 35E
+pixel 501 125 35E
+pixel 533 125 35E
+pixel 533 109 111
+
+# Play. Holding Left carries the L to the wall; Space drops and locks it.
+sleep 3600
+key down left
+sleep 600
+key up left
+sleep 100
+key down space
+sleep 50
+key up space
+sleep 150
+pixel 253 413 B40
+pixel 269 413 B40
+pixel 285 413 B40
+pixel 285 397 B40
+pixel 253 397 211
+
+# The J lands beside it.
+key down space
+sleep 50
+key up space
+sleep 150
+pixel 301 413 35E
+pixel 333 413 35E
+pixel 301 397 35E
+
+# Hold the Z: HOLD shows it, NEXT moves up to the T.
+key down c
+sleep 50
+key up c
+sleep 150
+pixel 101 109 E31
+pixel 133 125 E31
+pixel 101 125 111
+pixel 517 109 93D
+pixel 501 109 111
+
+# The I to the right wall fills the bottom row. It flashes white, then the row above falls into it.
+key down right
+sleep 600
+key up right
+sleep 100
+key down space
+sleep 90
+pixel 253 413 FFF
+pixel 397 413 FFF
+pixel 285 397 B40
+key up space
+sleep 300
+pixel 253 413 211
+pixel 285 413 B40
+pixel 301 413 35E
+pixel 317 413 211
+pixel 285 397 211
+
+# The top of the well after the fall: an empty row of the well's colour, and the sliver above it of the panel's.
+pixel 253 109 211
+pixel 253 93 111
+
+# The HUD: OUTPUT ends in a 2 (00000212), LAYERS in a 1 (001). The callout's panel comes, and goes.
+pixel 163 241 EDD
+pixel 83 346 111
+pixel 87 346 EDD
+pixel 100 390 443
+sleep 1500
+pixel 100 390 111
+
+# Pause hides the stack, HOLD and NEXT behind an empty well. A resume's countdown still does: a pause is no free look.
+# They are back when play starts.
+key down esc
+sleep 50
+key up esc
+sleep 150
+pixel 285 413 211
+pixel 301 413 211
+pixel 101 109 111
+pixel 251 165 FA0
+key down esc
+sleep 50
+key up esc
+sleep 400
+pixel 285 413 211
+pixel 301 413 211
+pixel 101 109 111
+pixel 251 165 211
+sleep 3600
+pixel 285 413 B40
+pixel 301 413 35E
+pixel 101 109 E31
+
+# Stack to the top: the well greys and the LINE STOP box stays on it.
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+sleep 1800
+pixel 285 413 333
+pixel 218 200 F42
+pixel 300 300 111
+
+# R: the title, its plate and its name. Any key skips the job card, one the game does not use
+# among them. A new game has an empty well and no score.
+key down r
+sleep 50
+key up r
+sleep 300
+pixel 300 60 FFE
+pixel 210 120 FA0
+key down space
+sleep 50
+key up space
+sleep 400
+key down enter
+sleep 50
+key up enter
+sleep 400
+pixel 285 413 211
+pixel 163 241 111
+pixel 333 93 B40
+sleep 3600
+
+# Up to the hidden row just above the well: what locks there is drawn (the Z's upper half).
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down left
+sleep 50
+key up left
+sleep 120
+key down left
+sleep 50
+key up left
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+pixel 269 93 E31
+pixel 285 93 E31
+
+# From pause R restarts too. A row cleared and the top reached within a second: the callout goes all the same.
+key down esc
+sleep 50
+key up esc
+sleep 120
+key down r
+sleep 50
+key up r
+sleep 120
+sleep 200
+key down space
+sleep 50
+key up space
+sleep 120
+sleep 300
+key down enter
+sleep 50
+key up enter
+sleep 120
+sleep 3800
+key down left
+sleep 600
+key up left
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down c
+sleep 50
+key up c
+sleep 120
+key down right
+sleep 600
+key up right
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 60
+pixel 100 390 443
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+pixel 100 390 443
+sleep 2500
+pixel 218 200 F42
+pixel 100 390 111
+key down r
+sleep 50
+key up r
+sleep 120
+sleep 200
+key down space
+sleep 50
+key up space
+sleep 120
+sleep 300
+key down enter
+sleep 50
+key up enter
+sleep 120
+sleep 3800
+
+# Q does nothing in play; from pause it ends the game.
+key down q
+sleep 50
+key up q
+sleep 200
+pixel 253 413 211
+key down esc
+sleep 50
+key up esc
+sleep 200
+key down q
+sleep 50
+key up q
+wait stax: ended
+wait SYSTEM:/>

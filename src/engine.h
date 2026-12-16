@@ -1,18 +1,13 @@
-/* engine.h: STAX's frame and input state, in plain C, testable without the card.
+/* engine.h: STAX's input masks and its game engine, in plain C, testable without the card.
  *
- * The held-action and pressed-action masks, DAS (delayed auto-shift) and ARR (auto-repeat rate) for the held move
- * and soft keys, and the frame counter. No OODOS calls here: the clock is passed in as each tick's elapsed
- * milliseconds (the game computes it from tm_ms; the tests pass a fake), so the masks and the repeat can be driven
- * without the emulator (docs/B1-plan.md, question 4). B3's engine.test reuses this.
- *
- * The actions and their bits are the set agreed in docs/B1-plan.md (question 1); the key that makes each, and its
- * HID usage, are in input.c. */
+ * No OODOS calls and no milliseconds here: the main loop turns time into frames and calls game_step once a frame.
+ * The key that makes each action is in input.c. */
 #ifndef STAX_ENGINE_H
 #define STAX_ENGINE_H
 
 #include <stdint.h>
 
-/* The actions, one bit each (docs/B1-plan.md's table). */
+/* The actions, one bit each. */
 enum {
     ACT_LEFT     = 1u << 0,
     ACT_RIGHT    = 1u << 1,
@@ -24,34 +19,20 @@ enum {
     ACT_PAUSE    = 1u << 7,
     ACT_QUIT     = 1u << 8,
     ACT_ROT_180  = 1u << 9,
+    ACT_RESTART  = 1u << 10,
+    ACT_ANY      = 1u << 11,   /* pressed only: some key went down, whether or not the game uses it */
 };
 
-/* DAS and ARR, in milliseconds (docs/B1-plan.md, question 3): how long a key is held before it first repeats, and
- * how often it repeats after. Conventional values, tunable here. FRAME_MS is the clamp: a frame that ran longer
- * than a vsync is capped to one frame's time so its repeats do not burst. */
-#define DAS_MS   170u
-#define ARR_MS   40u
-#define FRAME_MS 16u
-
-/* The actions that repeat while held: the left, right and down moves. Rotation, hard drop, hold, pause and quit act
- * once on the press and do not repeat. */
-#define ACT_REPEAT (ACT_LEFT | ACT_RIGHT | ACT_DOWN)
-
-/* engine.c keeps one of these; the tests make their own. */
+/* The input masks: what is held, and what was pressed since the last read. */
 struct engine {
-    uint32_t held;              /* the actions currently held, a bit each */
-    uint32_t pressed;           /* the actions pressed this frame, cleared by engine_press_read */
-    uint32_t frame;             /* the frame count, bumped by engine_tick */
-    uint16_t das[3];            /* per repeating action: ms held since the press, 0 when not held */
-    uint16_t arr[3];            /* per repeating action: ms since the last repeat, DAS_MS when not repeating */
-    int      rep[3];            /* per repeating action: 1 once DAS is served and it is repeating */
+    uint32_t held;
+    uint32_t pressed;
 };
 
 void engine_init(struct engine *e);                 /* zero it */
-void engine_press(struct engine *e, uint32_t act);  /* a key went down: set held, set pressed, arm the repeat */
-void engine_release(struct engine *e, uint32_t act); /* a key went up: clear held, stop the repeat */
-uint32_t engine_press_read(struct engine *e);       /* the pressed mask for this frame, cleared */
-void engine_tick(struct engine *e, uint32_t ms);    /* advance DAS/ARR by ms (clamped), bump the frame */
+void engine_press(struct engine *e, uint32_t act);  /* a key went down: set held and pressed */
+void engine_release(struct engine *e, uint32_t act); /* a key went up: clear held (pressed stays, so a tap counts) */
+uint32_t engine_press_read(struct engine *e);       /* the pressed mask, cleared */
 
 /* B3: the engine core — pieces, board, RNG, collision. No OODOS calls; testable in plain C.
  * See stax.h for the constants (board dimensions, piece types, rotations, struct cell, SHAPES, BOX). */
@@ -85,8 +66,9 @@ struct game {
     unsigned char    rot;         /* 0-3 */
     signed char      px, py;      /* box bottom-left on the board */
     uint32_t         grav_acc;    /* gravity accumulator, 16.16 fixed-point */
-    unsigned char    job;         /* 1-10, keeps counting in overtime */
-    unsigned char    lock_timer;  /* frames remaining, 0 = not on ground */
+    unsigned short   job;         /* 1-10, keeps counting in overtime */
+    unsigned char    start_job;   /* the job the game began at: the next job is every 10 lines from there */
+    unsigned char    lock_timer;  /* frames remaining, 0 = not on the ground */
     unsigned char    lock_resets; /* resets used this piece, max 15 */
     signed char      lowest_y;    /* the piece's lowest row so far */
     unsigned char    hold_type;   /* 0 = none, 1-7 */
@@ -106,6 +88,11 @@ struct game {
     unsigned char    lock_frames; /* current lock delay (shrinks in overtime) */
     unsigned char    clear_count; /* lines cleared this lock */
     unsigned char    tspin;       /* 1 if this lock was a T-spin */
+    unsigned char    clear_rows[4]; /* the rows this lock cleared, bottom up, numbered as before the clear */
+    unsigned char    lock_type, lock_rot; /* the piece this lock wrote, and where: for the screen */
+    signed char      lock_px, lock_py;
+    signed char      das_dir;     /* the direction auto-repeating: -1, 1, or 0 for none */
+    unsigned char    das_count;   /* frames it has been held */
 };
 
 /* B4: game logic (engine/game.c) */

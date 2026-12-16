@@ -13,9 +13,9 @@
 
 /* gravity_for: the job's speed as 16.16 fixed-point rows per frame.
  * Zero-based table, clamped to job 10 for overtime. */
-static uint32_t gravity_for(unsigned char job)
+static uint32_t gravity_for(unsigned short job)
 {
-    unsigned char idx;
+    unsigned short idx;
     if (job < 1) job = 1;
     if (job > 10) job = 10;
     idx = job - 1;
@@ -75,6 +75,9 @@ void game_init(struct game *g, unsigned char job, unsigned short rng_seed)
 {
     engine_init(&g->eng);
     g->job = job;
+    g->start_job = job;
+    g->das_dir = 0;
+    g->das_count = 0;
     g->grav_acc = 0;
     g->lock_timer = 0;
     g->lock_resets = 0;
@@ -119,6 +122,7 @@ static int move_down(struct game *g)
 {
     if (!can_move_down(g)) return 0;
     g->py--;
+    g->last_was_rot = 0;   /* a T-spin is rotated into place: any move down after it cancels it */
     if (g->py < g->lowest_y) {
         g->lowest_y = g->py;
         g->lock_resets = 0;
@@ -187,25 +191,27 @@ int game_rotate(struct game *g, int dir)
     return 1;
 }
 
-/* game_soft_drop: move down one row at 20x gravity. Awards 1 point per row. */
+/* game_soft_drop: one frame of soft drop: 20x gravity, at most 1 row a frame unless gravity alone is faster.
+ * Awards 1 point per row. Returns 1 if the piece moved. A piece that rests on something stores up no rows. */
 int game_soft_drop(struct game *g)
 {
-    uint32_t speed = gravity_for(g->job) * 20;
-    if (speed < 65536) speed = 65536;
+    uint32_t grav = gravity_for(g->job);
+    uint32_t speed = grav * 20;
+    int rows = 0;
+
+    if (speed > 65536) speed = 65536;
+    if (speed < grav) speed = grav;
     g->grav_acc += speed;
-    {
-        int rows = 0;
-        while (g->grav_acc >= 65536) {
-            if (!move_down(g)) break;
-            rows++;
-            g->grav_acc -= 65536;
+    while (g->grav_acc >= 65536) {
+        if (!move_down(g)) {
+            g->grav_acc = 0;
+            break;
         }
-        if (rows > 0) {
-            score_add(g, (uint32_t)rows);
-            return 1;
-        }
+        rows++;
+        g->grav_acc -= 65536;
     }
-    return 0;
+    if (rows > 0) score_add(g, (uint32_t)rows);
+    return rows > 0;
 }
 
 /* game_hard_drop: move to the lowest valid position and lock immediately. */
@@ -216,6 +222,7 @@ void game_hard_drop(struct game *g)
         g->py--;
         rows++;
     }
+    if (rows > 0) g->last_was_rot = 0;
     if (rows > 0) {
         score_add(g, (uint32_t)rows * 2);
     }
@@ -233,6 +240,7 @@ int game_hold(struct game *g)
         g->hold_type = g->type;
         spawn(g, g->queue[0]);
         queue_next(g);
+        g->events |= EV_SPAWN;   /* the queue moved: NEXT must be redrawn */
     } else {
         tmp = g->hold_type;
         g->hold_type = g->type;
@@ -312,18 +320,16 @@ static int is_difficult(int clear, int tspin)
 }
 
 /* B5: lock delay for the current job/line count.
- * Overtime: every 10 lines past job 10, lock delay shrinks by 2, floor 12.
- * Invariant: g->lines >= (g->job - 1) * LINES_PER_JOB (holds because job only
- * advances when lines crosses a multiple of LINES_PER_JOB). */
+ * Overtime: every 10 lines past job 10, lock delay shrinks by 2, floor 12. Overtime begins when job 11 does,
+ * which is (11 - start_job) * LINES_PER_JOB lines into the game. */
 unsigned char lock_delay_for(struct game *g)
 {
     unsigned char lf = LOCK_FRAMES;
     if (g->job > 10) {
-        unsigned short ot_lines = (unsigned short)(g->lines - 100);
+        unsigned short ot_lines = (unsigned short)(g->lines - (11 - g->start_job) * LINES_PER_JOB);
         unsigned short reductions = ot_lines / LINES_PER_JOB;
         if (reductions > 9) reductions = 9;  /* max 18 frames reduction, floor 12 */
         lf = (unsigned char)(LOCK_FRAMES - 2 * (unsigned char)reductions);
-        if (lf < LOCK_MIN_FRAMES) lf = LOCK_MIN_FRAMES;
     }
     return lf;
 }
@@ -336,6 +342,13 @@ void game_lock(struct game *g)
     int y;
     int was_tspin;
     int difficult;
+
+    g->lock_type = g->type;
+    g->lock_rot = g->rot;
+    g->lock_px = g->px;
+    g->lock_py = g->py;
+    g->clear_count = 0;
+    g->tspin = 0;
 
     /* lock out check: all cells at y >= 20 */
     {
@@ -364,6 +377,7 @@ void game_lock(struct game *g)
     /* B5: find full rows */
     for (y = 0; y < (int)BOARD_H; y++) {
         if (board_row_full(y)) {
+            g->clear_rows[nfull] = (unsigned char)y;
             rows[nfull++] = y;
         }
     }
@@ -383,61 +397,41 @@ void game_lock(struct game *g)
     }
     g->clear_count = (unsigned char)nfull;
 
-    /* B5: scoring */
+    /* B5: scoring. A T-spin scores with or without lines; only a lock that clears lines counts for the combo and
+     * for back-to-back (a lock with none ends the combo and leaves back-to-back as it was). */
     if (nfull > 0 || was_tspin) {
-        uint32_t base, pts;
-        unsigned char job_mult;
+        uint32_t base = clear_base(nfull, was_tspin);
+        unsigned short job_mult = g->job > 99 ? 99 : g->job;
 
-        job_mult = g->job;
-        if (job_mult > 99) job_mult = 99;
+        if (was_tspin) g->events |= EV_TSPIN;
 
-        base = clear_base(nfull, was_tspin);
-
-        /* B2B check */
         difficult = is_difficult(nfull, was_tspin);
-        if (difficult && g->b2b && nfull > 0) {
+        if (difficult && g->b2b) {
             base = b2b_value(nfull, was_tspin);
             g->events |= EV_B2B;
         }
+        score_add(g, base * (uint32_t)job_mult);
 
-        pts = base * (uint32_t)job_mult;
-        score_add(g, pts);
+        if (nfull > 0) {
+            g->combo++;
+            if (g->combo > 0) {
+                score_add(g, 50u * (uint32_t)g->combo * (uint32_t)job_mult);
+                g->events |= EV_COMBO;
+            }
+            g->b2b = (unsigned char)difficult;
+            g->lines += (unsigned short)nfull;
+            if (g->lines > LINES_MAX) g->lines = LINES_MAX;
+            g->events |= EV_CLEAR;
 
-        /* combo */
-        g->combo++;
-        if (g->combo > 0) {
-            uint32_t combo_pts = 50u * (uint32_t)g->combo * (uint32_t)job_mult;
-            score_add(g, combo_pts);
-            g->events |= EV_COMBO;
-        }
-
-        g->b2b = (unsigned char)difficult;
-        g->lines += (unsigned short)nfull;
-        g->events |= EV_CLEAR;
-
-        /* new job check: advance while lines crosses a job boundary */
-        while (g->lines >= (unsigned short)(g->job * LINES_PER_JOB)) {
-            g->job++;
-            g->lock_frames = lock_delay_for(g);
-            g->events |= EV_NEWJOB;
-        }
-    } else {
-        /* no lines cleared: reset combo */
-        g->combo = -1;
-        /* T-spin with 0 lines still scores */
-        if (was_tspin) {
-            uint32_t base = clear_base(0, 1);
-            unsigned char jm = g->job;
-            if (jm > 99) jm = 99;
-            score_add(g, base * (uint32_t)jm);
-            g->events |= EV_TSPIN;
-            g->b2b = 0;
+            /* new job: every LINES_PER_JOB lines since the game began */
+            while (g->lines >= (unsigned short)((g->job - g->start_job + 1) * LINES_PER_JOB)) {
+                g->job++;
+                g->lock_frames = lock_delay_for(g);
+                g->events |= EV_NEWJOB;
+            }
         }
     }
-
-    if (was_tspin && nfull > 0) {
-        g->events |= EV_TSPIN;
-    }
+    if (nfull == 0) g->combo = -1;
 
     /* spawn the next piece */
     spawn(g, g->queue[0]);
@@ -462,11 +456,34 @@ int game_ghost_y(struct game *g)
     return y;
 }
 
-/* game_step: run exactly one 60 Hz frame of game logic. */
+/* shift_input: left and right. A press moves at once, even one released within the frame; a key held repeats after
+ * DAS_FRAMES, then every ARR_FRAMES. The last direction pressed wins; when it is let go and the other is still
+ * held, the other charges from nothing. The charge is the game's, not the piece's, so it carries across a spawn. */
+static void shift_input(struct game *g, uint32_t held, uint32_t pressed)
+{
+    if (pressed & (ACT_LEFT | ACT_RIGHT)) {
+        g->das_count = 0;
+        if (pressed & ACT_LEFT)  { g->das_dir = -1; game_shift(g, -1); }
+        if (pressed & ACT_RIGHT) { g->das_dir = 1;  game_shift(g, 1); }
+        return;
+    }
+    if (!(held & (g->das_dir < 0 ? ACT_LEFT : ACT_RIGHT)) || g->das_dir == 0) {
+        g->das_count = 0;
+        g->das_dir = (held & ACT_LEFT) ? -1 : (held & ACT_RIGHT) ? 1 : 0;
+        if (g->das_dir == 0) return;
+    }
+    g->das_count++;
+    if (g->das_count == DAS_FRAMES) {
+        game_shift(g, g->das_dir);
+    } else if (g->das_count >= DAS_FRAMES + ARR_FRAMES) {
+        g->das_count = DAS_FRAMES;
+        game_shift(g, g->das_dir);
+    }
+}
+
+/* game_step: run exactly one 60 Hz frame of game logic, from the keys held and those pressed since the last one. */
 void game_step(struct game *g, uint32_t held, uint32_t pressed)
 {
-    uint32_t eff;
-
     g->events = 0;
 
     if (g->state != 0) return;
@@ -476,47 +493,43 @@ void game_step(struct game *g, uint32_t held, uint32_t pressed)
         return;
     }
 
-    engine_tick(&g->eng, 1);
-    eff = g->eng.held;
-
     if (pressed & ACT_HOLD) {
         game_hold(g);
-        return;
+        if (g->state != 0) return;
     }
+
+    shift_input(g, held, pressed);
+
+    if (pressed & ACT_ROT_CW)   game_rotate(g, 1);
+    if (pressed & ACT_ROT_CCW)  game_rotate(g, -1);
+    if (pressed & ACT_ROT_180)  game_rotate(g, 0);
 
     if (pressed & ACT_HARD) {
         game_hard_drop(g);
         return;
     }
 
-    if (eff & ACT_LEFT)  game_shift(g, -1);
-    if (eff & ACT_RIGHT) game_shift(g, 1);
-
-    if (pressed & ACT_ROT_CW)   game_rotate(g, 1);
-    if (pressed & ACT_ROT_CCW)  game_rotate(g, -1);
-    if (pressed & ACT_ROT_180)  game_rotate(g, 0);
-
     if (held & ACT_DOWN) {
         game_soft_drop(g);
     } else {
         g->grav_acc += gravity_for(g->job);
-        {
-            while (g->grav_acc >= 65536) {
-                if (!move_down(g)) {
-                    g->grav_acc = 0;
-                    break;
-                }
-                g->grav_acc -= 65536;
+        while (g->grav_acc >= 65536) {
+            if (!move_down(g)) {
+                g->grav_acc = 0;
+                break;
             }
+            g->grav_acc -= 65536;
         }
     }
 
-    if (g->lock_timer > 0) {
-        g->lock_timer--;
-        if (g->lock_timer == 0) {
-            game_lock(g);
-        }
-    } else if (!can_move_down(g)) {
-        g->lock_timer = g->lock_frames;
+    /* The lock delay runs only while the piece rests on something. Off the ground it stops; the next contact starts
+     * it afresh, or locks at once when the piece's resets are used up. */
+    if (can_move_down(g)) {
+        g->lock_timer = 0;
+    } else if (g->lock_timer == 0) {
+        if (g->lock_resets >= LOCK_MAX_RESETS) game_lock(g);
+        else g->lock_timer = g->lock_frames;
+    } else if (--g->lock_timer == 0) {
+        game_lock(g);
     }
 }
