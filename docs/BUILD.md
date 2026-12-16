@@ -30,6 +30,7 @@ make app        # build/STAX.APP: the bundle, the game as it ships
 make card       # build/STAX.img: the test card, OODOS and a volume, STAX:, with the bundle on it
 make run        # boot that card in the emulator
 make test       # headless: test/stax.test (+ the engine's, from B3)
+make sidtest    # every frame of every song, on a 6502 here
 make clean
 ```
 

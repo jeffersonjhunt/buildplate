@@ -1,0 +1,6 @@
+# The ten songs on the sound card: STAXSID plays each and compares the SIDs' registers with the tracker's.
+fail staxsid: error
+fail WRONG
+wait STAX:/>
+usb STAXSID\r
+wait staxsid: 10 songs right, 0 wrong

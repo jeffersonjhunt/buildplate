@@ -17,8 +17,6 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 import numpy as np
-from pyresidfp import SoundInterfaceDevice
-from pyresidfp._pyresidfp import ChipModel
 
 CLOCK, RATE, TICK = 1_022_727, 44100, 60
 GATE, SYNC, RING = 1, 2, 4
@@ -391,6 +389,8 @@ def play(song):
 
 
 def render(frames, path, crossfeed=0.45, fade_s=2.5):
+    from pyresidfp import SoundInterfaceDevice      # only a render needs the chips: the build (mksid.py) does not
+    from pyresidfp._pyresidfp import ChipModel
     chips = [SoundInterfaceDevice(model=ChipModel.MOS8580, clock_frequency=CLOCK, sampling_frequency=RATE) for _ in range(2)]
     for c in chips:
         c._sid.clock(CLOCK // 5)

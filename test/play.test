@@ -118,15 +118,15 @@ pixel 100 390 443
 sleep 1500
 pixel 100 390 222
 
-# Pause hides the stack, HOLD and NEXT behind an empty well. A resume's countdown still does: a pause is no free look.
-# They are back when play starts.
+# Pause shows the picture in place of the stack, HOLD and NEXT. A resume's countdown has them empty: a pause is no free
+# look. They are back when play starts.
 key down esc
 sleep 50
 key up esc
 sleep 150
-pixel 285 413 211
-pixel 301 413 211
-pixel 101 109 111
+pixel 285 413 222
+pixel 301 413 222
+pixel 101 109 000
 pixel 251 165 FA0
 key down esc
 sleep 50

@@ -58,12 +58,12 @@ unsigned draw_well(struct screen *s);
 unsigned draw_callout(struct screen *s, const char *line1, const char *line2);
 unsigned draw_callout_clear(struct screen *s);
 
-/* Pause: an empty well, HOLD and NEXT cleared, LINE HOLD and its keys. */
+/* Pause: the job's picture, LINE HOLD over it, and the keys. Nothing of the game shows. */
 unsigned draw_pause(struct screen *s);
 
-/* The empty well, for a resume's countdown: what pause hid stays hidden until play starts (draw_frame_full). */
+/* A resume's countdown: the play screen again, but the well, HOLD and NEXT empty until play starts (draw_frame_full). */
 unsigned draw_well_empty(struct screen *s);
-unsigned draw_resume(struct screen *s);
+unsigned draw_resume(struct screen *s, const struct game *g);
 
 /* The LINE STOP box (212,148)-(427,340) with OUTPUT, JOB and LAYERS, and its keys. */
 unsigned draw_line_stop(struct screen *s, const struct game *g);

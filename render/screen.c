@@ -13,6 +13,7 @@
 #include <os.h>
 
 #include "screen.h"
+#include "files.h"
 #include "sheet.h"
 #include "sprpal.h"
 
@@ -30,33 +31,6 @@ void screen_fatal(const char *what, const char *name)
 static void fatal(const char *what)
 {
     screen_fatal(what, "");
-}
-
-/* The bundle's folder, with its '/': where every data file is. The shell finds STAX in the current folder, then in
- * SYSTEM:/System/Commands, and OODOS does not tell a program where it was found, so the game looks in the same
- * places (as EDIT does). */
-static const char *bundle;
-
-static unsigned open_asset(const char *name, unsigned *fh)
-{
-    static char path[64];
-    strcpy(path, bundle);
-    strcat(path, name);
-    return fs_open(path, FSO_READ, fh);
-}
-
-static void find_bundle(void)
-{
-    static const char *const places[2] = { "STAX.APP/", "SYSTEM:/System/Commands/STAX.APP/" };
-    unsigned i, fh;
-    for (i = 0; i < 2; i++) {
-        bundle = places[i];
-        if (open_asset("STAX.UI", &fh) == 0) {
-            fs_close(fh);
-            return;
-        }
-    }
-    fatal("can't find STAX.APP/STAX.UI here or in SYSTEM:/System/Commands");
 }
 
 /* The surface the layer shows, and the one drawn to. */
@@ -82,7 +56,7 @@ static unsigned load_into(unsigned surf, const char *name, unsigned long len)
     unsigned e, fh;
     unsigned long n;
 
-    e = open_asset(name, &fh);
+    e = files_open(name, &fh);
     if (e) return e;
     e = vid_fload(surf, fh, 0, 0, &n);
     fs_close(fh);
@@ -118,7 +92,7 @@ unsigned screen_init(struct screen *s)
     e = vid_info(&vi);
     if (e) return e;
 
-    find_bundle();
+    if (!files_find()) fatal("can't find STAX.APP/STAX.UI here or in SYSTEM:/System/Commands");
     s->front = 0;
     s->list_len = 0;
 
