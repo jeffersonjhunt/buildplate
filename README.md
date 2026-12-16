@@ -4,12 +4,15 @@ A falling-block puzzle game for the OO-2: a W65C816S at 10.23 MHz running OODOS 
 screen, full-resolution sprites, two SIDs and an ES5503. Ten jobs, each with its own backdrop and song, getting
 faster, then endless overtime. Tagline: STACK FAST. Written in C with the OO-2 SDK.
 
-**Status:** B0–B3 built (scaffold, frame/input, video foundation, engine core). B4+ in progress.
+**Status:** B0–B6 built: the game plays, on a plain backdrop and without sound. What is next is on the
+[STAX board](https://git.tworivers:9443/jeffersonjhunt/-/projects/2).
+
+Esc or P pauses; Q quits, from the title, pause or game over. The rest of the keys are in the spec ("Controls and input").
 
 | Where | What |
 | --- | --- |
 | [spec.md](spec.md) | the specification |
-| [PLAN.md](PLAN.md) | the units of work, B0–B11 |
+| [PLAN.md](PLAN.md) | the units of work, B0–B11 (their state is on the board) |
 | [CLAUDE.md](CLAUDE.md) | how to work here (for people and agents) |
 | [mockups/](mockups/) | every screen, pixel for pixel, with coordinates and colours |
 | [art/](art/) | the ten backdrops and the title's |

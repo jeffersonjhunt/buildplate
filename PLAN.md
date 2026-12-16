@@ -5,6 +5,9 @@ The units of work, in order. Each is one branch in its own worktree, carried thr
 verification shows, not what was written. Where a unit says *measure*, record the number in the unit's PR or
 commit message (reported, not pinned in a test); where it says *ask*, stop and ask.
 
+This file says what each unit is. Where a unit stands, what it waits on and the owner's decisions are its issue on the
+[STAX board](https://git.tworivers:9443/jeffersonjhunt/-/projects/2).
+
 The spec is [spec.md](spec.md); where this plan and the spec disagree, the spec wins and the plan is fixed. The
 platform is the OO-2 under OODOS 2.x, built with the OO-2 SDK (spec, "Rules of the platform").
 
