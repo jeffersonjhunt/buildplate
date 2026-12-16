@@ -13,7 +13,7 @@ wait SYSTEM:/>
 usb STAX\r
 wait stax: ready
 
-# Title: a plain backdrop (C_PANEL) with the plate and "PRESS START TO BEGIN".
+# Title: a plain backdrop (C_PANEL) with the plate and "PRESS SPACE TO START".
 sleep 100
 pixel 16 16 111
 pixel 16 300 111
@@ -21,8 +21,6 @@ pixel 16 300 111
 # Start a game: Right from the title goes to the job card (a band at y 340-431 in C_WELL). The transition takes
 # two flips (the engine's first draw, then the job card's own), so settle a full ~400 ms: the job card's band is
 # only on the visible frame from the second flip. The job card runs 120 frames, so this is well inside it.
-# The key down and up are a full frame apart (sleep 150, longer than the ~105 ms frame) so the press is
-# registered; a rapid down/up coalesces within one frame and is lost.
 key down right
 sleep 150
 key up right
@@ -39,9 +37,8 @@ key up x
 sleep 500
 pixel 248 104 211
 
-# Wait for the countdown (180 frames) to finish and the game to start playing. At the current frame rate the
-# countdown is long; this is a measurement, not a pinned time (it is revisited when the frame rate rises).
-sleep 20000
+# Wait for the countdown (180 frames) to finish and the game to start playing.
+sleep 4000
 pixel 16 16 111
 pixel 16 31 443
 pixel 248 104 211
@@ -62,13 +59,17 @@ pixel 248 104 111
 key down p
 sleep 150
 key up p
-sleep 20000
+sleep 4000
 pixel 248 104 211
 
-# Quit from play (Esc) ends the game: the console prints "stax: ended" and the process returns to the shell.
+# Pause and quit (Q): the console prints "stax: ended" and the process returns to the shell.
 key down esc
 sleep 150
 key up esc
+sleep 100
+key down q
+sleep 150
+key up q
 wait stax: ended
 wait SYSTEM:/>
 
@@ -76,5 +77,5 @@ wait SYSTEM:/>
 # -DSTAX_T so its main always runs the replay (the emulator's usb does not pass a command line to proc_args,
 # so the -T is selected by the binary, not an argument).
 usb STAX-T\r
-wait stax: -T score 181 sum 100
+wait stax: -T score 212 sum 96
 wait SYSTEM:/>

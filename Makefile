@@ -12,10 +12,11 @@ OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and READM
 NAME   := STAX
 SRC    := src/stax.c src/engine.c src/input.c render/screen.c render/draw.c \
           engine/pieces.c engine/rng.c engine/board.c engine/srs.c engine/game.c
+HDR    := stax.h $(wildcard src/*.h render/*.h engine/*.h)
 CFLAGS := -t oodos -O --warnings-as-errors -I. -Isrc -Irender
 B      := build
 
-TESTS  := test/stax.test test/engine.test
+TESTS  := test/stax.test test/play.test test/engine.test
 ENGINE := 1
 
 # STAXTEST: the engine test program, built from the engine's sources and test/staxtest.c.
@@ -27,30 +28,35 @@ all: $(B)/$(NAME).816
 # cl65 finds the compiler, assembler and linker beside itself, and os.h, the libraries and oodos.cfg in the SDK's
 # include/, lib/ and cfg/. --warnings-as-errors is the spec's "warnings as errors". -m writes the map, -Ln the
 # labels (the debugger's --symbols).
-$(B)/$(NAME).816: $(SRC) | $(B)
+$(B)/$(NAME).816: $(SRC) $(HDR) | $(B)
 	$(OO2SDK)/bin/cl65 $(CFLAGS) -m $(B)/$(NAME).map -Ln $(B)/$(NAME).lbl -o $@ $(SRC) os.lib
 
 # STAX-T: the same sources built with -DSTAX_T, so its main always runs the -T replay. The emulator's usb/--run
 # do not pass a command line to proc_args, so the -T is selected by which binary runs, not by an argument.
-$(B)/STAX-T.816: $(SRC) | $(B)
+$(B)/STAX-T.816: $(SRC) $(HDR) | $(B)
 	$(OO2SDK)/bin/cl65 $(CFLAGS) -DSTAX_T -m $(B)/STAX-T.map -Ln $(B)/STAX-T.lbl -o $@ $(SRC) os.lib
+
+# STAX-S: the game with a fixed seed, so a test knows which pieces come (test/play.test).
+$(B)/STAX-S.816: $(SRC) $(HDR) | $(B)
+	$(OO2SDK)/bin/cl65 $(CFLAGS) -DSTAX_SEED=12345u -m $(B)/STAX-S.map -Ln $(B)/STAX-S.lbl -o $@ $(SRC) os.lib
 
 card: $(B)/$(NAME).img
 
 # STAXTEST on the card: cl65 build, no os.lib needed (no OODOS calls, printf is in the runtime).
-$(B)/STAXTEST.816: $(STAXTEST_SRC) | $(B)
+$(B)/STAXTEST.816: $(STAXTEST_SRC) $(HDR) | $(B)
 	$(OO2SDK)/bin/cl65 $(CFLAGS) -m $(B)/STAXTEST.map -Ln $(B)/STAXTEST.lbl -o $@ $(STAXTEST_SRC) os.lib
 
 # STAXTEST natively, for fast iteration during development.
-$(B)/staxtest: $(STAXTEST_SRC) | $(B)
+$(B)/staxtest: $(STAXTEST_SRC) $(HDR) | $(B)
 	gcc -O2 -I. -Isrc -o $@ $(STAXTEST_SRC)
 
 staxtest: $(B)/staxtest
 	$(B)/staxtest
 
-$(B)/$(NAME).img: $(B)/$(NAME).816 $(B)/STAX-T.816 $(B)/STAXTEST.816 $(B)/$(NAME).UI $(B)/$(NAME).FNT $(B)/$(NAME).SPR
+$(B)/$(NAME).img: $(B)/$(NAME).816 $(B)/STAX-T.816 $(B)/STAX-S.816 $(B)/STAXTEST.816 $(B)/$(NAME).UI $(B)/$(NAME).FNT $(B)/$(NAME).SPR
 	$(OO2SDK)/bin/oo2-mkcard --command $(NAME)=$(B)/$(NAME).816 \
 		--command STAX-T=$(B)/STAX-T.816 \
+		--command STAX-S=$(B)/STAX-S.816 \
 		--command STAXTEST=$(B)/STAXTEST.816 \
 		--put $(NAME).UI=$(B)/$(NAME).UI \
 		--put $(NAME).FNT=$(B)/$(NAME).FNT \

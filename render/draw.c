@@ -1,9 +1,9 @@
 /* draw.c: the play screen — the game's picture on the double buffer.
  *
- * The well is 10 x 20 visible cells at screen (240,96), 16 pixels a cell; the hidden row just above is at
- * y 80. Locked cells, HOLD and NEXT are copies from the UI sheet; the falling piece and its ghost are
- * sprites (draw_sprites). Everything goes through the screen's draw list, so the flip replays it on the
- * other buffer and the two converge.
+ * The well is 10 x 20 visible cells at screen (240,96), 16 pixels a cell, board row 0 at the bottom; the hidden row
+ * just above is at y 80. The falling piece and its ghost are sprites. Everything drawn to the screen goes through
+ * the draw list, so the flip replays it on the other buffer and the two converge; the well's own bitmap and the
+ * previews are surfaces beside them, drawn at once. The places are the mockups' (tools/ooe_mock640.py).
  *
  * MIT licence: see TRADEMARKS.md. */
 #include <string.h>
@@ -14,25 +14,20 @@
 #include "stax.h"
 #include "events.h"
 
-/* The UI's RGB444 colours (the spec's). */
-#define C_PANEL   0x111u
-#define C_WELL    0x211u
-#define C_GRIDL   0x322u
-#define C_LINE    0x443u
-#define C_LABEL   0x998u
-#define C_TEXT    0xEDDu
-#define C_ACCENT  0xC50u
-#define C_FLASH   0xFFFu
+#define ROWS 20          /* the visible rows */
+#define FLASH_FRAMES 6
 
-/* The well's cells on screen. A visible row is 0-19 (bottom-up); the hidden row is 20. */
-#define WEL_X(c)  (240u + (unsigned)(c) * 16u)
-#define WEL_Y(r)  (96u + (unsigned)(r) * 16u)
-#define WEL_SLIV  80u   /* the hidden row, just above the playfield */
+/* A board cell on the screen: column 0-9, row 0-20 (20 is the hidden row just above, at y 80). */
+#define WEL_X(c)  ((unsigned)(240 + (c) * 16))
+#define WEL_Y(r)  ((unsigned)(96 + (ROWS - 1 - (r)) * 16))
+/* A visible row in the well's bitmap. */
+#define ROW_Y(r)  ((unsigned)((ROWS - 1 - (r)) * 16))
 
-/* The sheet cell for a piece type (1-7); defined below, used by the well's bitmap rebuild. */
-static unsigned cell_of(int t);
+/* The flash running in the well's bitmap: frames left, and the visible rows it covers, bottom up. */
+static int flash_left;
+static int flash_n;
+static int flash_row[4];
 
-/* A VOP_FILL through the list, to the back buffer. */
 unsigned draw_fill(struct screen *s, unsigned x, unsigned y, unsigned w, unsigned h, unsigned px)
 {
     unsigned char a[12];
@@ -45,12 +40,12 @@ unsigned draw_fill(struct screen *s, unsigned x, unsigned y, unsigned w, unsigne
     return screen_draw(s, VOP_FILL, a, 12);
 }
 
-/* A VOP_COPY from the sheet to the back, through the list. */
-static unsigned copy_sheet(struct screen *s, unsigned sx, unsigned sy,
-                           unsigned dx, unsigned dy, unsigned w, unsigned h)
+/* A VOP_COPY from a surface to the back, through the list. */
+static unsigned copy_to_back(struct screen *s, unsigned surf, unsigned sx, unsigned sy,
+                             unsigned dx, unsigned dy, unsigned w, unsigned h)
 {
     unsigned char a[16];
-    *(unsigned *)(a + 0) = s->sheet;
+    *(unsigned *)(a + 0) = surf;
     *(unsigned *)(a + 2) = sx;
     *(unsigned *)(a + 4) = sy;
     *(unsigned *)(a + 6) = 0;
@@ -61,75 +56,7 @@ static unsigned copy_sheet(struct screen *s, unsigned sx, unsigned sy,
     return screen_draw(s, VOP_COPY, a, 16);
 }
 
-/* A one-shot VOP_COPY from the sheet into the well's bitmap (not the back, not the list): the sheet's cell
- * texture at (sx, 0) into the bitmap at (dx, dy). The bitmap is the well's pixels, updated only when the well
- * changes, then blitted to the back in one 160x320 copy per frame. */
-static void well_stamp_cell(struct screen *s, unsigned sx, unsigned dx, unsigned dy)
-{
-    (void)screen_copy_raw(s, s->sheet, sx, 0, s->well, dx, dy, 16, 16);
-}
-
-/* Reset the well's bitmap to all-empty (the empty well row, 10 empty cells, 20 rows): 20 one-shot copies. */
-unsigned well_reset(struct screen *s)
-{
-    int r;
-    for (r = 0; r < 20; r++)
-        (void)screen_copy_raw(s, s->sheet, WELL_ROW_X, WELL_ROW_Y, s->well, 0, (unsigned)r * 16, 160, 16);
-    return 0;
-}
-
-/* Rebuild the well's bitmap from the board: every one of the 20 visible cells, its texture (the block, or the
- * empty cell with its grid dot) from the sheet, into the bitmap. Called on a lock (the board is already
- * post-clear here). 200 one-shot copies, amortised to the lock, not per frame. */
-unsigned well_rebuild(struct screen *s)
-{
-    int c, r;
-    for (r = 0; r < 20; r++)
-        for (c = 0; c < 10; c++) {
-            unsigned char t = board_cell(c, r);
-            well_stamp_cell(s, cell_of(t), (unsigned)c * 16, (unsigned)r * 16);
-        }
-    return 0;
-}
-
-/* Blit the well's bitmap to the back at (240, 96), through the list (so the flip replays it and the two
- * buffers converge). One 160x320 copy a frame, in place of the 200 per-cell copies. */
-static unsigned well_to_back(struct screen *s)
-{
-    unsigned char a[16];
-    *(unsigned *)(a + 0) = s->well;
-    *(unsigned *)(a + 2) = 0;
-    *(unsigned *)(a + 4) = 0;
-    *(unsigned *)(a + 6) = 0;               /* the destination, set by screen_draw to the back */
-    *(unsigned *)(a + 8) = 240u;
-    *(unsigned *)(a + 10) = 96u;
-    *(unsigned *)(a + 12) = WELL_W;
-    *(unsigned *)(a + 14) = WELL_H;
-    return screen_draw(s, VOP_COPY, a, 16);
-}
-
-/* A VOP_COPY from one back-bufffer cell to another (the row shift), through the list. */
-static unsigned copy_back(struct screen *s, unsigned sx, unsigned sy,
-                          unsigned dx, unsigned dy, unsigned w, unsigned h)
-{
-    unsigned char a[16];
-    *(unsigned *)(a + 0) = 0;     /* the source, set by screen_draw to the back */
-    *(unsigned *)(a + 2) = sx;
-    *(unsigned *)(a + 4) = sy;
-    *(unsigned *)(a + 6) = 0;
-    *(unsigned *)(a + 8) = dx;
-    *(unsigned *)(a + 10) = dy;
-    *(unsigned *)(a + 12) = w;
-    *(unsigned *)(a + 14) = h;
-    return screen_draw(s, VOP_COPY, a, 16);
-}
-
-static unsigned text(struct screen *s, unsigned x, unsigned y, unsigned fg, const char *str)
-{
-    return screen_text(s, x, y, fg, str);
-}
-
-/* The sheet cell for a piece type (1-7). */
+/* The sheet's cell for a board value (0 empty, 1-7 a piece). */
 static unsigned cell_of(int t)
 {
     switch (t) {
@@ -144,388 +71,334 @@ static unsigned cell_of(int t)
     }
 }
 
-static unsigned draw_panel(struct screen *s,
-                           unsigned x0, unsigned y0, unsigned x1, unsigned y1,
-                           const char *label)
-{
-    unsigned w = x1 - x0 + 1, h = y1 - y0 + 1;
-    unsigned e;
+/* ---- The well's bitmap ---- */
 
-    e = draw_fill(s, x0, y0, w, h, C_PANEL);
-    if (e) return e;
-    e = draw_fill(s, x0, y0, w, 1, C_LINE);
-    if (e) return e;
-    e = draw_fill(s, x0, y1, w, 1, C_LINE);
-    if (e) return e;
-    e = draw_fill(s, x0, y0, 1, h, C_LINE);
-    if (e) return e;
-    e = draw_fill(s, x1, y0, 1, h, C_LINE);
-    if (e) return e;
-    if (label) {
-        unsigned lw = (unsigned)strlen(label) * 16;   /* 16 px a glyph */
-        unsigned lx = x0 + 16;
-        e = draw_fill(s, lx - 8, y0 + 2, lw + 8, 16, C_PANEL);
-        if (e) return e;
-        e = text(s, lx, y0 + 4, C_ACCENT, label);
-        if (e) return e;
-    }
-    return 0;
+static void well_cell(struct screen *s, unsigned cell, int c, int r)
+{
+    (void)screen_copy_raw(s, s->sheet, cell, 0, s->well, (unsigned)c * 16, ROW_Y(r), 16, 16);
 }
 
-unsigned draw_chrome(struct screen *s)
+/* One visible row from the board: the empty strip, then its blocks. */
+static void well_row(struct screen *s, int r)
 {
-    unsigned e, c;
-
-    /* Backdrop: a plain fill (B7 loads the job's picture). */
-    e = draw_fill(s, 0, 0, 640, 480, C_PANEL);
-    if (e) return e;
-
-    /* Header: y 0-31 */
-    e = draw_fill(s, 0, 0, 640, 32, C_PANEL);
-    if (e) return e;
-    e = draw_fill(s, 0, 31, 640, 1, C_LINE);
-    if (e) return e;
-    e = copy_sheet(s, PLATE24_X, PLATE24_Y, 16, 4, PLATE24_W, PLATE24_H);
-    if (e) return e;
-    e = copy_sheet(s, NAME_X, NAME_Y, 16 + PLATE24_W + 10, 9, NAME_W, NAME_H);
-    if (e) return e;
-    e = text(s, 520, 9, C_LABEL, "HI");
-    if (e) return e;
-    e = text(s, 544, 9, C_ACCENT, "00000000");
-    if (e) return e;
-
-    /* HOLD panel: (32,80)-(207,159) */
-    e = draw_panel(s, 32, 80, 207, 159, "HOLD");
-    if (e) return e;
-
-    /* SHIFT panel: (32,176)-(207,367) */
-    e = draw_panel(s, 32, 176, 207, 367, "SHIFT");
-    if (e) return e;
-
-    /* NEXT panel: (432,80)-(607,351) */
-    e = draw_panel(s, 432, 80, 607, 351, "NEXT");
-    if (e) return e;
-
-    /* Well: frame (224,64)-(415,431); sliver y 80-95; grid dots. */
-    e = draw_fill(s, 224, 64, 192, 368, C_WELL);
-    if (e) return e;
-    for (c = 0; c < 10; c++) {
-        e = draw_fill(s, WEL_X(c), WEL_SLIV, 16, 16, C_PANEL);
-        if (e) return e;
+    int c;
+    unsigned char t;
+    (void)screen_copy_raw(s, s->sheet, WELL_ROW_X, WELL_ROW_Y, s->well, 0, ROW_Y(r), WELL_ROW_W, WELL_ROW_H);
+    if (board_row_fill(r) == 0) return;
+    for (c = 0; c < (int)BOARD_W; c++) {
+        t = board_cell(c, r);
+        if (t) well_cell(s, cell_of(t), c, r);
     }
-    /* The grid dots are in the well's bitmap (the empty cells' textures carry them), so they are not drawn
-     * here: the frame's blit shows them, and a filled cell's texture covers its own. */
-
-    /* Footer: y 448-479 */
-    e = draw_fill(s, 0, 448, 640, 32, C_PANEL);
-    if (e) return e;
-    e = draw_fill(s, 0, 448, 640, 1, C_LINE);
-    if (e) return e;
-    e = text(s, 120, 457, C_LABEL, "ESC QUIT   P PAUSE   C HOLD   SPACE DROP");
-    return e;
 }
 
-/* The piece's four cells as sprites 0-3, and the ghost's as sprites 4-7 (the ghost's image, index 7). */
-void draw_sprites(struct screen *s, const struct game *g, int ghost_y)
+void well_rebuild(struct screen *s)
 {
-    unsigned i;
-    unsigned img = (unsigned)(g->type - 1);   /* the piece's 256-byte image unit (type 1-7) */
-    /* The sprite's palette offset is the group's index (type-1, 0-6): the card takes a 4-bit sprite's colour
-     * as palofs * 16 + the pixel, so it names the group, not the byte offset into the palette. */
-    unsigned pal = img;
+    int r;
+    flash_left = 0;
+    for (r = 0; r < ROWS; r++) well_row(s, r);
+}
 
+void well_lock(struct screen *s, const struct game *g)
+{
+    int i;
+
+    /* A lock while the last clear still flashes: the bitmap is a clear behind the board, so take the board as it is. */
+    if (flash_left > 0) {
+        well_rebuild(s);
+        return;
+    }
     for (i = 0; i < 4; i++) {
-        int dx = SHAPES[g->type][g->rot][i].dx;
-        int dy = SHAPES[g->type][g->rot][i].dy;
-        int ax = g->px + dx;
-        int ay = g->py + dy;
-        int gx = g->px + dx;
-        int gy = ghost_y + dy;
-        unsigned sax, say, sgx, sgy, sdep;
+        int c = g->lock_px + SHAPES[g->lock_type][g->lock_rot][i].dx;
+        int r = g->lock_py + SHAPES[g->lock_type][g->lock_rot][i].dy;
+        if (r < ROWS) well_cell(s, cell_of(g->lock_type), c, r);
+    }
+    flash_n = 0;
+    for (i = 0; i < (int)g->clear_count; i++) {
+        int r = g->clear_rows[i];
+        if (r >= ROWS) continue;
+        flash_row[flash_n++] = r;
+        (void)screen_fill_raw(s->well, 0, ROW_Y(r), WELL_W, 16, C_FLASH);
+    }
+    /* Rows cleared, though none may be in sight: what is above them still has to fall. */
+    if (g->clear_count) flash_left = FLASH_FRAMES + 1;
+}
 
-        /* A cell below the well (hidden, ay >= 20) is not drawn as a falling sprite. */
-        sax = (ax >= 0 && ax < 10 && ay >= 0) ? WEL_X(ax) : 0;
-        say = (ax >= 0 && ax < 10) ? (ay == 20 ? WEL_SLIV : (ay >= 0 ? WEL_Y(ay) : 0)) : 0;
-        sdep = (ax >= 0 && ax < 10 && ay >= 0 && ay <= 20) ? 3u : 0u;
-        screen_sprite(s, 0 + i, img, sax, say, sdep, pal);
+void well_tick(struct screen *s)
+{
+    int i, r;
 
-        /* The ghost: same cells, the ghost image, at its landing row. */
-        sgx = (gx >= 0 && gx < 10 && gy >= 0) ? WEL_X(gx) : 0;
-        sgy = (gx >= 0 && gx < 10) ? (gy == 20 ? WEL_SLIV : (gy >= 0 ? WEL_Y(gy) : 0)) : 0;
-        sdep = (gx >= 0 && gx < 10 && gy >= 0 && gy <= 20) ? 3u : 0u;
-        screen_sprite(s, 4 + i, 7, sgx, sgy, sdep, pal);
+    if (flash_left == 0 || --flash_left > 0) return;
+
+    /* Top row first, so a row falling does not move one still to go. */
+    for (i = flash_n - 1; i >= 0; i--) {
+        r = flash_row[i];
+        if (r < ROWS - 1)
+            (void)screen_copy_raw(s, s->well, 0, 0, s->well, 0, 16, WELL_W, (unsigned)(ROWS - 1 - r) * 16);
+    }
+    /* What fell into sight at the top. */
+    for (r = ROWS - flash_n; r < ROWS; r++) well_row(s, r);
+}
+
+void well_grey_row(struct screen *s, int row)
+{
+    int c;
+    if (row < 0 || row >= ROWS) return;
+    for (c = 0; c < (int)BOARD_W; c++) {
+        if (board_cell(c, row)) well_cell(s, CELL_GREY, c, row);
     }
 }
 
-/* The HUD values: OUTPUT (8 digits), JOB (2), LAYERS (3). */
-static unsigned draw_hud(struct screen *s, const struct game *g)
+unsigned draw_well(struct screen *s)
 {
-    char b[16];
-    uint32_t score = g->score;   /* the score is 32 bits; an `unsigned` (16-bit on this target) would truncate it */
-    unsigned job = g->job;
-    unsigned lines = g->lines;
-    unsigned e;
+    return copy_to_back(s, s->well, 0, 0, WEL_X(0), WEL_Y(ROWS - 1), WELL_W, WELL_H);
+}
 
-    b[8] = 0;
-    {
-        unsigned i;
-        for (i = 0; i < 8; i++) {
-            b[7 - i] = (char)('0' + score % 10);
-            score /= 10;
+/* ---- The pieces' previews ---- */
+
+void draw_init(struct screen *s)
+{
+    int t, i;
+
+    (void)screen_fill_raw(s->prev, 0, 0, PREV_W * 7u, PREV_H, C_PANEL);
+    for (t = 1; t < PT_N; t++) {
+        int x0 = 9, x1 = 0, y0 = 9, y1 = 0, ox, oy;
+        for (i = 0; i < 4; i++) {
+            int dx = SHAPES[t][ROT_0][i].dx, dy = SHAPES[t][ROT_0][i].dy;
+            if (dx < x0) x0 = dx;
+            if (dx > x1) x1 = dx;
+            if (dy < y0) y0 = dy;
+            if (dy > y1) y1 = dy;
+        }
+        ox = (t - 1) * (int)PREV_W + ((int)PREV_W - (x1 - x0 + 1) * 16) / 2;
+        oy = ((int)PREV_H - (y1 - y0 + 1) * 16) / 2;
+        for (i = 0; i < 4; i++) {
+            int dx = SHAPES[t][ROT_0][i].dx - x0, dy = y1 - SHAPES[t][ROT_0][i].dy;
+            (void)screen_copy_raw(s, s->sheet, cell_of(t), 0, s->prev,
+                                  (unsigned)(ox + dx * 16), (unsigned)(oy + dy * 16), 16, 16);
         }
     }
-    e = text(s, 48, 208, C_LABEL, "OUTPUT");
-    if (e) return e;
-    e = text(s, 48, 228, C_TEXT, b);
-    if (e) return e;
-
-    e = text(s, 48, 264, C_LABEL, "JOB");
-    if (e) return e;
-    b[0] = (char)('0' + job / 10);
-    b[1] = (char)('0' + job % 10);
-    b[2] = 0;
-    e = text(s, 48, 284, C_ACCENT, b);
-    if (e) return e;
-
-    e = text(s, 48, 320, C_LABEL, "LAYERS");
-    if (e) return e;
-    b[3] = 0;
-    b[0] = (char)('0' + lines / 100);
-    b[1] = (char)('0' + (lines / 10) % 10);
-    b[2] = (char)('0' + lines % 10);
-    e = text(s, 48, 340, C_TEXT, b);
-    return e;
 }
 
-/* Clear a panel's inside (its bg) so the piece drawn on it before is gone. */
-static unsigned clear_panel(struct screen *s, unsigned x0, unsigned y0, unsigned x1, unsigned y1)
+static unsigned draw_preview(struct screen *s, int t, unsigned x, unsigned y)
 {
-    return draw_fill(s, x0 + 1, y0 + 1, x1 - x0 - 1, y1 - y0 - 1, C_PANEL);
+    return copy_to_back(s, s->prev, (unsigned)(t - 1) * PREV_W, 0, x, y, PREV_W, PREV_H);
 }
 
-/* The HUD, the HOLD piece, and the NEXT queue, each as its own command group so the frame draws only the
- * parts that changed. The well's blit is separate (draw_well) and is in every frame's list. */
+#define HOLD_X 80u
+#define HOLD_Y 96u
+#define NEXT_X 480u
+#define NEXT_Y 96u
+#define NEXT_PITCH 48u
+
 static unsigned draw_hold(struct screen *s, const struct game *g)
 {
-    unsigned e;
-
-    e = clear_panel(s, 32, 80, 207, 159);
-    if (e) return e;
-    if (g->hold_type && !g->hold_used) {
-        /* centred in the panel: a 3-4 cell piece, its box at the panel's centre */
-        unsigned hb = (unsigned)BOX[g->hold_type];
-        int hpix = (int)hb;
-        int hx = 32 + ((int)(207 - 32 + 1) - hpix * 16) / 2;
-        int hy = 80 + ((int)(159 - 80 + 1) - hpix * 16) / 2;
-        int i;
-        for (i = 0; i < 4; i++) {
-            int dx = SHAPES[g->hold_type][ROT_0][i].dx;
-            int dy = SHAPES[g->hold_type][ROT_0][i].dy;
-            e = copy_sheet(s, cell_of(g->hold_type), 0, (unsigned)(hx + dx * 16), (unsigned)(hy + dy * 16), 16, 16);
-            if (e) return e;
-        }
-    }
-    return 0;
+    if (g->hold_type == 0) return 0;
+    return draw_preview(s, g->hold_type, HOLD_X, HOLD_Y);
 }
 
 static unsigned draw_next(struct screen *s, const struct game *g)
 {
-    unsigned e;
-    int i;
+    unsigned i, e = 0;
+    for (i = 0; i < 5 && !e; i++)
+        e = draw_preview(s, g->queue[i], NEXT_X, NEXT_Y + i * NEXT_PITCH);
+    return e;
+}
 
-    e = clear_panel(s, 432, 80, 607, 351);
-    if (e) return e;
-    for (i = 0; i < 5; i++) {
-        unsigned t = g->queue[i];
-        unsigned sy = 96 + (unsigned)i * 48;   /* the slot's top */
-        unsigned hb;
-        int cx, cy, j;
-        if (!t) continue;
-        hb = (unsigned)BOX[t];
-        cx = 432 + ((int)(607 - 432 + 1) - (int)hb * 16) / 2;
-        cy = (int)sy + ((int)(32) - (int)hb * 16) / 2;
-        for (j = 0; j < 4; j++) {
-            int dx = SHAPES[t][ROT_0][j].dx;
-            int dy = SHAPES[t][ROT_0][j].dy;
-            e = copy_sheet(s, cell_of(t), 0, (unsigned)(cx + dx * 16), (unsigned)(cy + dy * 16), 16, 16);
-            if (e) return e;
-        }
+/* ---- Text, panels, the HUD ---- */
+
+/* v as decimal in `width` digits, zeros in front. buf holds width + 1. */
+static char *digits(char *buf, uint32_t v, int width)
+{
+    buf[width] = 0;
+    while (width > 0) {
+        buf[--width] = (char)('0' + (int)(v % 10));
+        v /= 10;
     }
-    return 0;
+    return buf;
 }
 
-/* The well: one 160x320 copy of the well's bitmap to the back. In every frame's list (the flip replays it on
- * the new back, so both buffers keep the well's pixels). The chrome, the HUD, HOLD and NEXT are drawn once per
- * game or on their events, not here: the flip's replay converges the two buffers, so only what changed a frame
- * needs to be in the list. In place of the 200 per-cell copies and the whole chrome, which made each frame too
- * slow for 60 Hz. */
-unsigned draw_well(struct screen *s)
+/* JOB in two digits and LAYERS in three, more when they need it. */
+static char *job_text(char *buf, const struct game *g)
 {
-    return well_to_back(s);
+    return digits(buf, g->job, g->job > 999 ? 4 : g->job > 99 ? 3 : 2);
 }
 
-/* The frame's dynamic parts, drawn only when `events` says they changed: the HUD and NEXT on a lock (the score,
- * the lines and the queue shift), and HOLD on a hold. The well's blit is not here (draw_well, every frame). */
-unsigned draw_frame(struct screen *s, struct game *g, uint32_t events)
+static char *lines_text(char *buf, const struct game *g)
 {
+    return digits(buf, g->lines, g->lines > 999 ? 4 : 3);
+}
+
+static unsigned text_centred(struct screen *s, unsigned mid, unsigned y, unsigned fg, const char *str)
+{
+    return screen_text(s, mid - (unsigned)strlen(str) * 8, y, fg, str);
+}
+
+static unsigned outline(struct screen *s, unsigned x0, unsigned y0, unsigned x1, unsigned y1, unsigned px)
+{
+    unsigned w = x1 - x0 + 1, h = y1 - y0 + 1, e;
+    e = draw_fill(s, x0, y0, w, 1, px);
+    if (!e) e = draw_fill(s, x0, y1, w, 1, px);
+    if (!e) e = draw_fill(s, x0, y0, 1, h, px);
+    if (!e) e = draw_fill(s, x1, y0, 1, h, px);
+    return e;
+}
+
+/* A panel: its fill, its line 6 pixels in, and its label cut into the line. */
+static unsigned draw_panel(struct screen *s, unsigned x0, unsigned y0, unsigned x1, unsigned y1, const char *label)
+{
+    unsigned e;
+    e = draw_fill(s, x0, y0, x1 - x0 + 1, y1 - y0 + 1, C_PANEL);
+    if (!e) e = outline(s, x0 + 6, y0 + 6, x1 - 6, y1 - 6, C_LINE);
+    if (!e && label) {
+        e = draw_fill(s, x0 + 12, y0, (unsigned)strlen(label) * 16 + 8, 14, C_PANEL);
+        if (!e) e = screen_text(s, x0 + 16, y0, C_ACCENT, label);
+    }
+    return e;
+}
+
+static unsigned draw_footer(struct screen *s, const char *keys)
+{
+    unsigned e;
+    e = draw_fill(s, 0, 448, 640, 32, C_PANEL);
+    if (!e) e = draw_fill(s, 0, 448, 640, 1, C_LINE);
+    if (!e) e = text_centred(s, 320, 457, C_LABEL, keys);
+    return e;
+}
+
+/* One HUD value, over the last one. */
+static unsigned draw_value(struct screen *s, unsigned y, unsigned fg, const char *str)
+{
+    unsigned e = draw_fill(s, 48, y, 144, 16, C_PANEL);
+    if (!e) e = screen_text(s, 48, y, fg, str);
+    return e;
+}
+
+static unsigned draw_hud(struct screen *s, const struct game *g, uint32_t events)
+{
+    char b[10];
     unsigned e = 0;
-
-    if (events & EV_LOCK) {
-        e = draw_hud(s, g);
-        if (e) return e;
-        e = draw_next(s, g);
-        if (e) return e;
-    }
-    if (events & EV_HOLD) {
-        e = draw_hold(s, g);
-        if (e) return e;
-    }
-    return 0;
+    if (events & EV_LOCK)         e = draw_value(s, 228, C_TEXT, digits(b, g->score, 8));
+    if (!e && events & EV_NEWJOB) e = draw_value(s, 284, C_VALUE, job_text(b, g));
+    if (!e && events & EV_CLEAR)  e = draw_value(s, 340, C_TEXT, lines_text(b, g));
+    return e;
 }
 
-/* The chrome and the frame's dynamic parts, all at once: the game's first frame (start_game) and the resume
- * from a pause, when the back needs the whole picture rebuilt. After the flip's replay the two buffers carry it,
- * so a later frame draws only what changed (draw_well, draw_frame). */
-unsigned draw_frame_full(struct screen *s, struct game *g)
+static unsigned draw_chrome(struct screen *s)
 {
     unsigned e;
 
-    e = draw_chrome(s);
-    if (e) return e;
-    e = well_to_back(s);
-    if (e) return e;
-    e = draw_hud(s, g);
-    if (e) return e;
-    e = draw_hold(s, g);
-    if (e) return e;
-    return draw_next(s, g);
+    /* The backdrop: a plain fill (B7 loads the job's picture). */
+    e = draw_fill(s, 0, 0, 640, 480, C_PANEL);
+    /* The header */
+    if (!e) e = draw_fill(s, 0, 31, 640, 1, C_LINE);
+    if (!e) e = copy_to_back(s, s->sheet, PLATE24_X, PLATE24_Y, 16, 4, PLATE24_W, PLATE24_H);
+    if (!e) e = copy_to_back(s, s->sheet, NAME_X, NAME_Y, 16 + PLATE24_W + 10, 9, NAME_W, NAME_H);
+    if (!e) e = screen_text(s, 448, 9, C_LABEL, "HI");
+    if (!e) e = screen_text(s, 496, 9, C_VALUE, "00000000");
+
+    if (!e) e = draw_panel(s, 32, 80, 207, 159, "HOLD");
+    if (!e) e = draw_panel(s, 32, 176, 207, 367, "SHIFT");
+    if (!e) e = draw_panel(s, 432, 80, 607, 351, "NEXT");
+    if (!e) e = screen_text(s, 48, 208, C_LABEL, "OUTPUT");
+    if (!e) e = screen_text(s, 48, 264, C_LABEL, "JOB");
+    if (!e) e = screen_text(s, 48, 320, C_LABEL, "LAYERS");
+
+    /* The well's frame, and the sliver of the hidden row above it */
+    if (!e) e = draw_fill(s, 224, 64, 192, 368, C_WELL);
+    if (!e) e = draw_fill(s, WEL_X(0), WEL_Y(ROWS), WELL_W, 16, C_PANEL);
+
+    if (!e) e = draw_footer(s, "ESC PAUSE   C HOLD   SPACE DROP");
+    return e;
 }
 
-/* The flash: the cleared rows, each cell a flash cell, for the six frames. */
-unsigned draw_flash(struct screen *s, const int *rows, int count)
+unsigned draw_frame_full(struct screen *s, const struct game *g)
 {
-    int i, c;
-    unsigned e;
-    for (i = 0; i < count; i++) {
-        if (rows[i] < 0 || rows[i] >= 20) continue;
-        for (c = 0; c < 10; c++) {
-            e = copy_sheet(s, CELL_FLASH, 0, WEL_X(c), WEL_Y(rows[i]), 16, 16);
-            if (e) return e;
-        }
-    }
-    return 0;
+    unsigned e = draw_chrome(s);
+    if (!e) e = draw_well(s);
+    if (!e) e = draw_hud(s, g, EV_LOCK | EV_NEWJOB | EV_CLEAR);
+    if (!e) e = draw_hold(s, g);
+    if (!e) e = draw_next(s, g);
+    return e;
 }
 
-/* The row shift: the cleared rows are gone (the engine already removed them); the rows above fall down by
- * `count`. Copy the well's rows bottom-up (row r -> r+count, r from 19-count down to 0) so a row is never
- * overwritten before it is read, then the empty-row strip into the top `count` rows. The rows between
- * `count` and the highest cleared row are already empty (no full row sits above a higher full row's clear),
- * so the shift is the whole strip down by `count`. */
-unsigned draw_row_shift(struct screen *s, const int *rows, int count)
+unsigned draw_frame(struct screen *s, const struct game *g, uint32_t events)
 {
-    int r, i;
-    unsigned e;
+    unsigned e = draw_hud(s, g, events);
+    if (!e && events & EV_HOLD)  e = draw_hold(s, g);
+    if (!e && events & EV_SPAWN) e = draw_next(s, g);
+    return e;
+}
 
-    (void)rows;
-    if (count <= 0) return 0;
-    if (count > 20) count = 20;
+/* ---- The sprites ---- */
 
-    /* The strip above the cleared rows, down by 16*count, bottom-up. */
-    for (r = 19 - count; r >= 0; r--) {
-        e = copy_back(s, 240u, WEL_Y(r), 240u, WEL_Y(r + count), 160u, 16u);
-        if (e) return e;
+/* One cell of the piece or the ghost; above the hidden row it is out of sight. */
+static void cell_sprite(struct screen *s, unsigned n, unsigned image, int c, int r, unsigned pal)
+{
+    if (r > ROWS) screen_sprite(s, n, 0, 0, 0, 0, 0);
+    else screen_sprite(s, n, image, WEL_X(c), WEL_Y(r), 3, pal);
+}
+
+void draw_sprites(struct screen *s, const struct game *g, int ghost_y)
+{
+    int i;
+    unsigned pal = (unsigned)(g->type - 1);   /* the piece's image, and its palette group */
+    for (i = 0; i < 4; i++) {
+        int c = g->px + SHAPES[g->type][g->rot][i].dx;
+        int dy = SHAPES[g->type][g->rot][i].dy;
+        cell_sprite(s, (unsigned)i, pal, c, g->py + dy, pal);
+        cell_sprite(s, (unsigned)i + 4, 7, c, ghost_y + dy, pal);
     }
-    /* The empty-row strip into the top `count` rows. */
-    for (i = 0; i < count; i++) {
-        e = copy_sheet(s, WELL_ROW_X, WELL_ROW_Y, 240u, WEL_Y(19 - i), WELL_ROW_W, WELL_ROW_H);
-        if (e) return e;
-    }
-    return 0;
+}
+
+void draw_sprites_hide(struct screen *s)
+{
+    unsigned i;
+    for (i = 0; i < SPR_COUNT; i++) screen_sprite(s, i, 0, 0, 0, 0, 0);
+}
+
+/* ---- The callout, pause, game over ---- */
+
+unsigned draw_callout(struct screen *s, const char *line1, const char *line2)
+{
+    unsigned e = draw_panel(s, 32, 384, 207, 431, 0);
+    if (!e) e = text_centred(s, 120, 391, C_VALUE, line1);
+    if (!e) e = text_centred(s, 120, 409, C_TEXT, line2);
+    return e;
+}
+
+unsigned draw_callout_clear(struct screen *s)
+{
+    return draw_fill(s, 32, 384, 176, 48, C_PANEL);
 }
 
 unsigned draw_pause(struct screen *s)
 {
-    unsigned e;
-
-    /* The well blanked to the backdrop (C_PANEL): the playfield returns to the background, not the well's own
-     * texture. One 160x320 fill (in the list). The well's bitmap is left as-is; the resume rebuilds it. */
-    e = draw_fill(s, WEL_X(0), WEL_Y(0), WELL_W, WELL_H, C_PANEL);
-    if (e) return e;
-    /* HOLD and NEXT cleared. */
-    e = clear_panel(s, 32, 80, 207, 159);
-    if (e) return e;
-    return clear_panel(s, 432, 80, 607, 351);
-}
-
-/* Grey one row of the well: stamp the grey texture into the well's bitmap (one-shot, not the back) for the
- * row's filled cells, so the frame's blit shows it. Idempotent, so it may be called for a row already greyed. */
-unsigned draw_over_row(struct screen *s, int row)
-{
-    int c;
-    if (row < 0 || row >= 20) return 0;
-    for (c = 0; c < 10; c++) {
-        if (board_cell(c, row))
-            well_stamp_cell(s, CELL_GREY, (unsigned)c * 16, (unsigned)row * 16);
-    }
-    return 0;
+    unsigned i, e;
+    e = draw_fill(s, WEL_X(0), WEL_Y(ROWS - 1), WELL_W, WELL_H, C_PANEL);
+    if (!e) e = draw_fill(s, HOLD_X, HOLD_Y, PREV_W, PREV_H, C_PANEL);
+    for (i = 0; i < 5 && !e; i++)
+        e = draw_fill(s, NEXT_X, NEXT_Y + i * NEXT_PITCH, PREV_W, PREV_H, C_PANEL);
+    if (!e) e = text_centred(s, 320, 160, C_VALUE, "LINE HOLD");
+    if (!e) e = draw_footer(s, "ESC RESUME   R RESTART   Q QUIT");
+    return e;
 }
 
 unsigned draw_line_stop(struct screen *s, const struct game *g)
 {
-    char b[16];
+    char b[10];
     unsigned e;
 
-    e = draw_fill(s, 212, 148, 427 - 212 + 1, 340 - 148 + 1, C_PANEL);
-    if (e) return e;
-    e = draw_fill(s, 212, 148, 427 - 212 + 1, 1, C_LINE);
-    if (e) return e;
-    e = draw_fill(s, 212, 340, 427 - 212 + 1, 1, C_LINE);
-    if (e) return e;
-    e = draw_fill(s, 212, 148, 1, 340 - 148 + 1, C_LINE);
-    if (e) return e;
-    e = draw_fill(s, 427, 148, 1, 340 - 148 + 1, C_LINE);
-    if (e) return e;
-
-    e = text(s, 240, 164, C_TEXT, "LINE STOP");
-    if (e) return e;
-
-    b[8] = 0;
-    {
-        uint32_t sc = g->score;   /* 32-bit, as draw_hud */
-        unsigned i;
-        for (i = 0; i < 8; i++) { b[7 - i] = (char)('0' + sc % 10); sc /= 10; }
-    }
-    e = text(s, 240, 208, C_LABEL, "OUTPUT");
-    if (e) return e;
-    e = text(s, 240, 228, C_ACCENT, b);
-    if (e) return e;
-
-    b[0] = (char)('0' + g->job / 10);
-    b[1] = (char)('0' + g->job % 10);
-    b[2] = 0;
-    e = text(s, 240, 264, C_LABEL, "JOB");
-    if (e) return e;
-    e = text(s, 240, 284, C_TEXT, b);
-    if (e) return e;
-
-    b[0] = (char)('0' + g->lines / 100);
-    b[1] = (char)('0' + (g->lines / 10) % 10);
-    b[2] = (char)('0' + g->lines % 10);
-    b[3] = 0;
-    e = text(s, 240, 320, C_LABEL, "LAYERS");
-    if (e) return e;
-    e = text(s, 240, 340 - 320 + 2, C_TEXT, b);
+    e = draw_fill(s, 212, 148, 216, 193, C_PANEL);
+    if (!e) e = outline(s, 218, 154, 421, 334, C_ALERT);
+    if (!e) e = text_centred(s, 320, 170, C_ALERT, "LINE STOP");
+    if (!e) e = screen_text(s, 236, 202, C_LABEL, "OUTPUT");
+    if (!e) e = screen_text(s, 236, 220, C_VALUE, digits(b, g->score, 8));
+    if (!e) e = screen_text(s, 236, 246, C_LABEL, "JOB");
+    (void)job_text(b, g);
+    if (!e) e = screen_text(s, 404 - (unsigned)strlen(b) * 16, 246, C_TEXT, b);
+    if (!e) e = screen_text(s, 236, 266, C_LABEL, "LAYERS");
+    (void)lines_text(b, g);
+    if (!e) e = screen_text(s, 404 - (unsigned)strlen(b) * 16, 266, C_TEXT, b);
+    if (!e) e = draw_footer(s, "R RESTART   Q QUIT");
     return e;
-}
-
-unsigned draw_callout(struct screen *s, const char *text_)
-{
-    unsigned e;
-    e = draw_fill(s, 32, 384, 207 - 32 + 1, 431 - 384 + 1, C_PANEL);
-    if (e) return e;
-    e = draw_fill(s, 32, 384, 207 - 32 + 1, 1, C_LINE);
-    if (e) return e;
-    e = draw_fill(s, 32, 431, 207 - 32 + 1, 1, C_LINE);
-    if (e) return e;
-    return text(s, 48, 400, C_ACCENT, text_);
 }

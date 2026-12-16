@@ -1,5 +1,5 @@
-/* draw.h: the play screen — the frame's drawing (locked cells, HUD, HOLD, NEXT, the callout, the
- * line-clear flash, the well's row shift, pause, game over) and the piece/ghost sprites.
+/* draw.h: the play screen — the panels, the well, the HUD, HOLD, NEXT, the callout, pause, game over, and the piece
+ * and ghost sprites.
  *
  * The screen (surfaces, the draw list, the flip, the sprite entries) is screen.c; this is the game's
  * picture on top of it. MIT licence: see TRADEMARKS.md. */
@@ -9,52 +9,51 @@
 #include "engine.h"
 #include "screen.h"
 
+/* The UI's RGB444 colours (the spec's). */
+#define C_PANEL   0x111u
+#define C_WELL    0x211u
+#define C_LINE    0x443u
+#define C_LABEL   0x998u
+#define C_TEXT    0xEDDu
+#define C_ACCENT  0xC50u
+#define C_VALUE   0xFA0u
+#define C_ALERT   0xF42u
+#define C_FLASH   0xFFFu
+
 /* A VOP_FILL through the draw list, to the back buffer (x, y, w, h, colour). */
 unsigned draw_fill(struct screen *s, unsigned x, unsigned y, unsigned w, unsigned h, unsigned px);
 
-/* Draw the play screen's static parts once, at the start of a game: the backdrop fill, the header, the
- * HOLD, SHIFT and NEXT panels, the well (frame, sliver, grid dots) and the footer. */
-unsigned draw_chrome(struct screen *s);
+/* Make the pieces' preview pictures from the sheet. Once, after screen_init. */
+void draw_init(struct screen *s);
 
-/* Draw the piece and its ghost as sprites 0-7 for the current frame. A hidden sprite (no piece, or hidden)
- * is depth 0. */
+/* The whole play screen: the panels, the well, the HUD, HOLD and NEXT. For a game's first frame and a resume;
+ * after the flip both buffers carry it, so a later frame draws only what changed. */
+unsigned draw_frame_full(struct screen *s, const struct game *g);
+
+/* What a frame's events changed: the score on a lock, the lines on a clear, the job, HOLD, NEXT. */
+unsigned draw_frame(struct screen *s, const struct game *g, uint32_t events);
+
+/* The piece (sprites 0-3) and its ghost (4-7), or none of them. Shown by the next flip. */
 void draw_sprites(struct screen *s, const struct game *g, int ghost_y);
+void draw_sprites_hide(struct screen *s);
 
-/* The well's bitmap (the 20 visible rows' pixels, a 160x320 RGB444 surface): the locked cells' textures,
- * updated only when the well changes, and blitted to the back in one 160x320 copy per frame (draw_frame). */
-unsigned well_reset(struct screen *s);     /* all-empty (20 copies of the empty well row) */
-unsigned well_rebuild(struct screen *s);   /* every cell from the board (200 copies); call on a lock */
-
-/* The well's blit: one 160x320 copy of the well's bitmap to the back. In every frame's list, so the flip's
- * replay keeps both buffers' well pixels current. */
+/* The well is a bitmap of its own (the 20 visible rows), copied to the back each frame by draw_well.
+ * well_rebuild: all of it from the board. well_lock: after a step that locked a piece, its cells, and white over the
+ * rows it cleared. well_tick: once a frame; when the flash is over, the rows above fall. */
+void well_rebuild(struct screen *s);
+void well_lock(struct screen *s, const struct game *g);
+void well_tick(struct screen *s);
+void well_grey_row(struct screen *s, int row);
 unsigned draw_well(struct screen *s);
 
-/* The frame's dynamic parts, drawn only when `events` says they changed: the HUD and NEXT on a lock (the
- * score, the lines and the queue shift), and HOLD on a hold. The well's blit is separate (draw_well). */
-unsigned draw_frame(struct screen *s, struct game *g, uint32_t events);
+/* The callout under SHIFT: two lines (either may be empty), and its removal. */
+unsigned draw_callout(struct screen *s, const char *line1, const char *line2);
+unsigned draw_callout_clear(struct screen *s);
 
-/* The whole frame at once — the chrome, the well, the HUD, HOLD and NEXT — for the game's first frame and the
- * resume from a pause, when the back needs the picture rebuilt. After the flip's replay the two buffers carry
- * it, so a later frame draws only what changed (draw_well, draw_frame). */
-unsigned draw_frame_full(struct screen *s, struct game *g);
-
-/* The line-clear flash: fill the given well rows (board y, bottom-up) with the flash cell. */
-unsigned draw_flash(struct screen *s, const int *rows, int count);
-
-/* The well's row shift: copy the well above the cleared rows down by 16*count pixels, then the empty-row
- * strip into the top `count` rows. rows must be the cleared rows (board y, bottom-up). */
-unsigned draw_row_shift(struct screen *s, const int *rows, int count);
-
-/* Pause: blank the well (empty rows), clear HOLD and NEXT. The sprites are hidden by the loop. */
+/* Pause: the well blanked, HOLD and NEXT cleared, LINE HOLD and its keys. */
 unsigned draw_pause(struct screen *s);
 
-/* Game over: the greyed row (board y) of the well, one row of grey cells. */
-unsigned draw_over_row(struct screen *s, int row);
-
-/* The LINE STOP box (212,148)-(427,340) with OUTPUT, JOB, LAYERS. */
+/* The LINE STOP box (212,148)-(427,340) with OUTPUT, JOB and LAYERS, and its keys. */
 unsigned draw_line_stop(struct screen *s, const struct game *g);
-
-/* The callout box (32,384)-(207,431) with the given action text. */
-unsigned draw_callout(struct screen *s, const char *text);
 
 #endif

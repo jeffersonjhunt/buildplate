@@ -4,7 +4,8 @@
  * 640x480 RGB444 surfaces. The flip is vid_layer naming the other surface, which takes effect at the next
  * vertical blank. Every change to the picture is a draw command appended to the frame's list; each frame the
  * loop sends the list for the back screen, flips, then replays the same list on the other screen, so both
- * buffers converge. The falling piece and its ghost are full-resolution sprites; screen_sprite writes an entry.
+ * buffers converge. The falling piece and its ghost are full-resolution sprites: screen_sprite sets an entry, and the
+ * flip writes them to the card after the blank, with the picture they belong to.
  *
  * MIT licence: see TRADEMARKS.md. */
 #ifndef STAX_SCREEN_H
@@ -37,6 +38,14 @@ struct draw_cmd {
 #define WELL_W 160u
 #define WELL_H 320u
 
+/* The pieces' preview pictures, for HOLD and NEXT: each piece centred on the panel's colour in a 64x32 slot, made
+ * once from the sheet's cells, so showing one is one copy. */
+#define PREV_W 64u
+#define PREV_H 32u
+
+/* The sprites the game uses: 0-3 the piece, 4-7 its ghost. */
+#define SPR_COUNT 8u
+
 /* The screen's surfaces and the draw list. */
 struct screen {
     unsigned scr_a, scr_b;   /* the two 640x480 RGB444 surfaces */
@@ -44,8 +53,9 @@ struct screen {
     unsigned font;           /* the font, 256 x 16 bytes */
     unsigned sprimg;         /* the sprite images, I4, 4096 bytes */
     unsigned well;           /* the well's bitmap, WELL_W x WELL_H RGB444 (the locked cells' pixels) */
+    unsigned prev;           /* the pieces' preview pictures, 7 slots of PREV_W x PREV_H RGB444 */
     unsigned front;          /* 0: screen A is shown, 1: screen B is shown */
-    unsigned long last_vsync;/* tm_ms() at the last screen_flip's vid_vsync: the catch-up's clock origin */
+    unsigned char spr[SPR_COUNT * 8u]; /* the sprite entries, written at the flip */
     struct draw_cmd list[LIST_MAX];
     unsigned int list_len;   /* draw commands pending */
 };
@@ -65,23 +75,26 @@ unsigned screen_draw(struct screen *s, unsigned op, const void *args, unsigned a
 unsigned screen_copy_raw(struct screen *s, unsigned src, unsigned sx, unsigned sy,
                          unsigned dst, unsigned dx, unsigned dy, unsigned w, unsigned h);
 
+/* A one-shot VOP_FILL of a named surface, not kept in the list, as screen_copy_raw. */
+unsigned screen_fill_raw(unsigned surf, unsigned x, unsigned y, unsigned w, unsigned h, unsigned px);
+
 /* Flip: if anything was drawn, vid_layer names the back (effective at the next vertical blank), then the
- * vertical blank, then the list is replayed on the new back so both buffers converge. If nothing was drawn
- * the flip is skipped and only the blank is waited for. 0 or the error. */
+ * vertical blank, then the sprite entries are written and the list is replayed on the new back so both buffers
+ * converge. If nothing was drawn the flip is skipped: only the blank and the sprites. 0 or the error. */
 unsigned screen_flip(struct screen *s);
 
 /* The surfaces the layer shows (front) and the one the loop draws to (back). */
 unsigned screen_front_surf(const struct screen *s);
 unsigned screen_back_surf(const struct screen *s);
 
-/* Write one sprite entry (the card's 8-byte layout, little-endian) at index `n`: image `image` (a 256-byte
+/* Set one sprite entry, written to the card by the next flip (the card's 8-byte layout, little-endian) at index `n`: image `image` (a 256-byte
  * unit), at screen pixels (x, y), depth `depth` (0 hides it), palette group `palofs`. Full resolution. */
 void screen_sprite(struct screen *s, unsigned n, unsigned image, unsigned x, unsigned y,
                    unsigned depth, unsigned palofs);
 
 /* The two-half font: a string at (x, y), 16 pixels a glyph, one colour. The face is a 5x7 design drawn 2x in
  * a 16x16 cell; the font's left halves are at codes 32-126 and its right halves at 160-254, so each
- * character is two 8-pixel VOP_TEXT glyphs, the left at x and the right at x+8. */
+ * character is two 8-pixel VOP_TEXT glyphs side by side. The background is not drawn. */
 unsigned screen_text(struct screen *s, unsigned x, unsigned y, unsigned fg, const char *str);
 
 #endif
