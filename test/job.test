@@ -632,7 +632,11 @@ pixel 253 413 93D
 pixel 430 440 222
 
 # They are gone, and the stack fallen, before the card: its load stops the screen as it is.
-sleep 200
+# Esc, pressed now, is kept for after the card.
+key down esc
+sleep 50
+key up esc
+sleep 150
 pixel 253 397 1BC
 pixel 430 440 222
 
@@ -646,8 +650,17 @@ pixel 300 340 C50
 pixel 60 380 C50
 pixel 90 380 111
 
+# Then the pause, over the new picture: an empty well with LINE HOLD across it. It stays.
+sleep 4500
+pixel 422 200 953
+pixel 251 165 FA0
+pixel 253 413 211
+key down esc
+sleep 50
+key up esc
+
 # The countdown and play: the same picture dimmed, the two rows gone from the stack, JOB 02.
-sleep 3000
+sleep 3600
 pixel 422 200 953
 pixel 422 300 953
 pixel 210 300 533

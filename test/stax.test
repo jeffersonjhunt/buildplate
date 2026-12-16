@@ -53,6 +53,8 @@ pixel 100 120 111
 pixel 100 250 111
 pixel 620 150 000
 pixel 430 440 222
+# Outside a panel's rounded corner the picture shows: SHIFT's, at the bottom left.
+pixel 32 367 444
 pixel 16 464 111
 pixel 16 448 443
 
@@ -83,8 +85,8 @@ key up q
 wait stax: ended
 wait STAX:/>
 
-# A bundle in another folder, without the jobs' pictures: the card is plain with the job's number, play is on a plain
-# backdrop, and the game goes on.
+# A bundle in another folder, without job 1's card and with only half of its picture: the card is plain with the job's
+# number, play is on a plain backdrop, top and bottom, and the game goes on.
 usb CD BARE\r
 wait STAX:/BARE>
 usb STAX\r
@@ -98,6 +100,7 @@ sleep 500
 pixel 430 440 111
 pixel 59 379 FA0
 sleep 5500
+pixel 620 150 111
 pixel 430 440 111
 pixel 248 104 211
 pixel 100 390 111
@@ -110,6 +113,13 @@ sleep 50
 key up q
 wait stax: ended
 wait STAX:/BARE>
+usb CD STAX:/NOUI\r
+wait STAX:/NOUI>
+
+# A bundle without its sheet: a line that names it, and the shell again.
+usb STAX\r
+wait stax: can't find STAX.APP/STAX.UI
+wait STAX:/NOUI>
 usb CD STAX:/\r
 wait STAX:/>
 

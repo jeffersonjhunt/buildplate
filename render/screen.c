@@ -56,7 +56,7 @@ static void find_bundle(void)
             return;
         }
     }
-    fatal("no STAX.APP in this folder or in SYSTEM:/System/Commands");
+    fatal("can't find STAX.APP/STAX.UI here or in SYSTEM:/System/Commands");
 }
 
 /* The surface the layer shows, and the one drawn to. */
@@ -70,7 +70,14 @@ unsigned screen_back_surf(const struct screen *s)
     return s->front ? s->scr_a : s->scr_b;
 }
 
-static unsigned load_into(unsigned surf, const char *name)
+/* Each data file's length: exactly its surface's. */
+#define LEN_SCREEN (640uL * 480 * 2)
+#define LEN_SHEET  (640uL * SHEET_H * 2)
+#define LEN_FONT   4096uL
+#define LEN_SPR    4096uL
+
+/* A file shorter than len is an error too: vid_fload takes one as it is, and leaves the rest of the surface. */
+static unsigned load_into(unsigned surf, const char *name, unsigned long len)
 {
     unsigned e, fh;
     unsigned long n;
@@ -79,18 +86,19 @@ static unsigned load_into(unsigned surf, const char *name)
     if (e) return e;
     e = vid_fload(surf, fh, 0, 0, &n);
     fs_close(fh);
+    if (!e && n != len) e = E_IO;
     return e;
 }
 
 /* A file the game can't do without. */
-static void need(unsigned surf, const char *name)
+static void need(unsigned surf, const char *name, unsigned long len)
 {
-    if (load_into(surf, name)) screen_fatal("can't load ", name);
+    if (load_into(surf, name, len)) screen_fatal("can't load ", name);
 }
 
 unsigned screen_load(struct screen *s, const char *name)
 {
-    unsigned e = load_into(s->drop, name);
+    unsigned e = load_into(s->drop, name, LEN_SCREEN);
     if (e) (void)screen_fill_raw(s->drop, 0, 0, 640, 480, 0x111u);
     return e;
 }
@@ -163,9 +171,9 @@ unsigned screen_init(struct screen *s)
     e = vid_alloc(&vs, &s->drop);
     if (e) fatal("no room for the backdrop");
 
-    need(s->sheet, "STAX.UI");
-    need(s->font, "STAX.FNT");
-    need(s->sprimg, "STAX.SPR");
+    need(s->sheet, "STAX.UI", LEN_SHEET);
+    need(s->font, "STAX.FNT", LEN_FONT);
+    need(s->sprimg, "STAX.SPR", LEN_SPR);
 
     /* The program's palette: the seven pieces' 16-colour blocks, one block per piece, transparent leading. */
     for (i = 0; i < 256; i++)

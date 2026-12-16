@@ -56,7 +56,7 @@ OODOS doesn't offer, stop and ask the owner rather than reaching for the hardwar
 | What | Made by | Notes |
 | --- | --- | --- |
 | `STAX.APP` | the Makefile | a bundle: `COMMAND.816` (the program, `cl65 -t oodos`) and the data files below, run as `STAX` |
-| `STAX.UI` | `tools/mkuisheet.py` | the UI sheet, raw RGB444 rows for a 640 × ≤ 180 surface (blocks, frame corners, logo, title name, stamps) |
+| `STAX.UI` | `tools/mkuisheet.py` | the UI sheet, raw RGB444 rows for a 640 × ≤ 180 surface (blocks, the panels' ends, the header's plate and name, a stamp) |
 | `STAX.SPR` | `tools/mkuisheet.py` | the sixteen 16×16 4-bit sprite images (eight used), each on a 256-byte boundary, for an I4 image surface |
 | `STAX.FNT` | `tools/mkuisheet.py` | the game's face as a 256-character 8×16 font, 4,096 bytes, for `VOP_TEXT` |
 | `src/sheet.h` | `tools/mkuisheet.py` | the sheet's coordinates and the sprite images' offsets |
@@ -315,7 +315,8 @@ straight to the cards by `vid_fload` and `snd_fload`.
 
 `title` → `jobcard` (2 s) → `countdown` (3 s) → `playing` ⇄ `paused`; `playing` → `jobcard` at each new job up to
 10; `playing` → `over` on block out or lock out; `over` or `paused` → `title` on Restart; Quit from `title`,
-`paused` or `over` returns to the shell.
+`paused` or `over` returns to the shell. Pause pressed as a job changes, before its card is up, is kept:
+the card then goes to `paused`, not to the countdown.
 
 ## Video
 
@@ -381,10 +382,10 @@ A 640 × ≤ 180 RGB444 picture, `art/ui-sheet.png`, drawn by `tools/mkuisheet.p
 
 - the seven block cells, a grey block, the flash cell, the empty well cell and the hidden-sliver cell, 16×16 each;
 - the empty well row (160×16) for clears and pause;
-- the panels' rounded corners (8×8, the four of each colour used);
-- the OOCS livery's OO-2 plate at its two sizes (the 48 px PNG and the 24 px retro icon), ONE OFF at 3×, STAX at 8×
-  with its shadow, ONE OFF STAX at 2× for
-  the header, and the two stamps (STACK FAST, NEW HI SHIFT).
+- the tops and bottoms of the panels', the well's and the LINE STOP box's frames, with their rounded corners; what
+  lies outside the corners is `$F0F`, the colour key they are drawn with (`VOP_BLIT`), so the backdrop shows there;
+- the OOCS livery's OO-2 plate (the 24 px retro icon) and ONE OFF STAX at 2× for the header, and the NEW HI SHIFT
+  stamp. The title's plate, name and stamp are in `TITLE.SCR`.
 
 ### Blocks and sprites
 
@@ -552,7 +553,7 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
 - Screens, the sheet, the font and the sprite images by `vid_fload`; tunes and the sound bank by `snd_fload`; each
   file opened with `fs_open` and closed after its load.
 - Missing or bad `STAX.UI`, `STAX.FNT`, `STAX.SPR` or `TITLE.SCR`: give the display back, print one line on the
-  errors stream (`con_eputs`), exit with a non-zero code. A missing backdrop: a plain `$111` screen. A missing
+  errors stream (`con_eputs`), exit with a non-zero code. A missing or short backdrop: a plain `$111` screen. A missing
   `.SID` or `STAX.SFX`: no music or no effects.
 - `HISCORE.DAT` (the top score) and `SETTINGS.DAT` (one record), in the bundle, read at startup and written on
   change; a write that fails is reported once on the errors stream and play goes on.
@@ -591,7 +592,7 @@ each and a total (`staxtest: 214 passed, 0 failed`); `test/engine.test` runs it 
 - **Pixels** with `pixel X Y RGB`: points on the title plate, the panels and the well's frame against the mockups'
   PNGs; a locked cell and the falling piece's sprite at their places; `screen FILE` to save a frame for a look.
 - **Required:** the title shown; a game starts with its job card; hold right and the piece reaches the wall (the
-  sprite's pixels at column 9); hard drop and the well's pixels; pause blanks the well; Q returns to `SYSTEM:/>`;
+  sprite's pixels at column 9); hard drop and the well's pixels; pause blanks the well; Q returns to the shell;
   `STAX.UI` missing gives the error line and the prompt; and `STAX -T`, a built-in replay through the real program
   that prints the final score and the state's checksum, against golden values.
 

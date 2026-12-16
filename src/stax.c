@@ -86,6 +86,7 @@ static int entered;                 /* the state's first frame has been drawn */
 static int replay;                  /* 1 when running -T */
 static int frames_left;             /* the job card's and the countdown's */
 static int job_change;              /* a new job: its card comes when the clear's flash is over */
+static int pause_due;               /* pause was pressed as the job changed: it comes after the card */
 static int resuming;                /* the countdown is a resume's, not a new game's */
 static int callout_left;            /* frames left on the callout, 0 when none shows */
 static int over_rows;               /* game over: the rows greyed so far */
@@ -176,6 +177,7 @@ static void frame_title(void)
         game_init(&g, 1, new_seed());
         resuming = 0;
         job_change = 0;
+        pause_due = 0;
         enter(ST_JOBCARD);
     }
 }
@@ -226,13 +228,17 @@ static void frame_jobcard(void)
         return;
     }
     if (!loaded) {
-        /* The card is up. (A key pressed before it was is not for it.) */
+        /* The card is up. A key pressed before it was is not for it; but pause, at a change of job, is for the game. */
+        if (pressed & ACT_PAUSE && g.job > 1) pause_due = 1;
         loaded = 1;
         since = tm_ms();
         (void)screen_load(&scr, job_file("BG", job));
         return;
     }
-    if (pressed || tm_ms() - since >= CARD_MS) enter(ST_COUNTDOWN);
+    if (pressed || tm_ms() - since >= CARD_MS) {
+        if (pause_due) g.state = 1;
+        enter(pause_due ? ST_PAUSED : ST_COUNTDOWN);
+    }
 }
 
 /* The play screen as the game stands. */
@@ -338,6 +344,7 @@ static void frame_playing(void)
 
     /* A new job: the game stands still while the rows that made it flash and fall; then the card. */
     if (job_change) {
+        if (pressed & ACT_PAUSE) pause_due = 1;
         (void)draw_well(&scr);
         if (!well_flashing()) {
             job_change = 0;
@@ -389,6 +396,11 @@ static void frame_paused(void)
 
     if (!entered) {
         entered = 1;
+        if (pause_due) {
+            /* From the job card: the play screen is not there yet. */
+            pause_due = 0;
+            draw_play();
+        }
         draw_sprites_hide(&scr);
         (void)draw_pause(&scr);
     }
