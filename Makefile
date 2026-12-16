@@ -71,7 +71,9 @@ $(B)/assets.stamp: tools/mkuisheet.py tools/ooe_mock640.py tools/ooe_mock.py $(w
 	python3 tools/mkuisheet.py
 	touch $@
 
-$(B)/$(NAME).UI $(B)/$(NAME).FNT $(B)/$(NAME).SPR $(GENHDR): $(B)/assets.stamp ;
+$(B)/$(NAME).UI $(B)/$(NAME).FNT $(B)/$(NAME).SPR $(GENHDR): $(B)/assets.stamp
+	@test -s $@ || python3 tools/mkuisheet.py
+	@touch $@
 
 run: $(B)/$(NAME).img
 	$(OO2SDK)/bin/oo2-run $(B)/$(NAME).img
