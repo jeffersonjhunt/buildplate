@@ -7,7 +7,7 @@ files only through OODOS's calls (`<os.h>`), never by touching hardware. The pla
 mechanics: a 7-bag, SRS rotation, hold, a ghost and lock delay. Ten jobs (levels) each have their own backdrop and
 their own song, faster every job, then an endless overtime.
 
-Written 2026-11-20 for the OO-1 and moved to the OO-2 on 2026-12-11, against the **OO-2 SDK 0.1.0** (oocs
+Written 2026-11-20 for the OO-1 and moved to the OO-2 on 2026-12-11, built since 2026-12-16 with the **OO-2 SDK 0.2.0** (OODOS 2.9), and first written against SDK 0.1.0 (oocs
 `sdk/pins`: oocc `6c7f34cd`, oodos `d8ee0ef3`, kit `oo2/0.12`) and **OODOS 2.7**'s Programmer's Guide (oodos `main`
 `0861b88`). The plan is [PLAN.md](PLAN.md); the screens are in [mockups/](mockups/); the art, audio and the scripts
 that make them are in [art/](art/), [audio/](audio/) and [tools/](tools/).
@@ -56,15 +56,15 @@ OODOS doesn't offer, stop and ask the owner rather than reaching for the hardwar
 | What | Made by | Notes |
 | --- | --- | --- |
 | `STAX.APP` | the Makefile | a bundle: `COMMAND.816` (the program, `cl65 -t oodos`) and the data files below, run as `STAX` |
-| `STAX.UI` | `tools/mkuisheet.py` | the UI sheet, raw RGB444 rows for a 640 × ≤ 180 surface (blocks, frame corners, logo, title name, stamps) |
+| `STAX.UI` | `tools/mkuisheet.py` | the UI sheet, raw RGB444 rows for a 640 × ≤ 180 surface (blocks, the panels' ends, the header's plate and name, a stamp) |
 | `STAX.SPR` | `tools/mkuisheet.py` | the sixteen 16×16 4-bit sprite images (eight used), each on a 256-byte boundary, for an I4 image surface |
 | `STAX.FNT` | `tools/mkuisheet.py` | the game's face as a 256-character 8×16 font, 4,096 bytes, for `VOP_TEXT` |
 | `src/sheet.h` | `tools/mkuisheet.py` | the sheet's coordinates and the sprite images' offsets |
-| `TITLE.SCR`, `CARD01.SCR` … `CARD10.SCR`, `BG01.SCR` … `BG10.SCR` | `tools/mkscreens.py` | raw 640×480 RGB444 screens (614,400 bytes): the title's, each job's at full brightness for its job card, and at play brightness |
+| `TITLE.SCR`, `CARD01.SCR` … `CARD10.SCR`, `BG01.SCR` … `BG10.SCR` | `tools/mkscreens.py` | raw 640×480 RGB444 screens (614,400 bytes): the title's with its plate, each job's at full brightness with the job card's band, and at play brightness |
 | `JOB01.SID` … `JOB10.SID` | `tools/mksid.py` + `player/` | two-SID PSID tunes, one per job |
 | `STAX.SFX` | `tools/mkbank.py` | the sound bank: the sixteen samples and the effect table, with a small index |
 | `HISCORE.DAT`, `SETTINGS.DAT` | the game | in the bundle; absent means defaults |
-| `build/stax.img` | `oo2-mkcard` | the SDK's OODOS card with `STAX.APP` in `SYSTEM:/System/Commands` |
+| `build/STAX.img` | `mkfs.oofs`, `oofs`, `oo2-mkcard` | the test card: the SDK's OODOS card and a 32 MB volume, `STAX:`, holding `STAX.APP` and the test programs. `SYSTEM:` (2 MB) is too small for the bundle |
 
 ## Game rules
 
@@ -315,7 +315,8 @@ straight to the cards by `vid_fload` and `snd_fload`.
 
 `title` → `jobcard` (2 s) → `countdown` (3 s) → `playing` ⇄ `paused`; `playing` → `jobcard` at each new job up to
 10; `playing` → `over` on block out or lock out; `over` or `paused` → `title` on Restart; Quit from `title`,
-`paused` or `over` returns to the shell.
+`paused` or `over` returns to the shell. Pause pressed as a job changes, before its card is up, is kept:
+the card then goes to `paused`, not to the countdown.
 
 ## Video
 
@@ -381,10 +382,10 @@ A 640 × ≤ 180 RGB444 picture, `art/ui-sheet.png`, drawn by `tools/mkuisheet.p
 
 - the seven block cells, a grey block, the flash cell, the empty well cell and the hidden-sliver cell, 16×16 each;
 - the empty well row (160×16) for clears and pause;
-- the panels' rounded corners (8×8, the four of each colour used);
-- the OOCS livery's OO-2 plate at its two sizes (the 48 px PNG and the 24 px retro icon), ONE OFF at 3×, STAX at 8×
-  with its shadow, ONE OFF STAX at 2× for
-  the header, and the two stamps (STACK FAST, NEW HI SHIFT).
+- the tops and bottoms of the panels', the well's and the LINE STOP box's frames, with their rounded corners; what
+  lies outside the corners is `$F0F`, the colour key they are drawn with (`VOP_BLIT`), so the backdrop shows there;
+- the OOCS livery's OO-2 plate (the 24 px retro icon) and ONE OFF STAX at 2× for the header, and the NEW HI SHIFT
+  stamp. The title's plate, name and stamp are in `TITLE.SCR`.
 
 ### Blocks and sprites
 
@@ -479,8 +480,8 @@ Each job has its own backdrop and song; overtime keeps job 10's.
 - **The job card shows the backdrop at full brightness;** play shows it dimmed to 75%. The card's commands can't
   dim a picture, so each job has both files.
 - **Job change:** the last line of a job clears; gravity stops. `vid_fload` the new `CARDnn.SCR` into the backdrop
-  surface (the old picture stays up meanwhile), `VOP_COPY` it whole to the back screen, draw the job card's band on
-  it and flip. Start the new song. While the card shows, `vid_fload` the job's `BGnn.SCR` into the backdrop surface,
+  surface (the old picture stays up meanwhile), `VOP_COPY` it whole to the back screen (the band is in the
+  picture) and flip. Start the new song. While the card shows, `vid_fload` the job's `BGnn.SCR` into the backdrop surface,
   then draw the play screen (the dimmed backdrop, panels, well, HUD, previews) on the other screen. The card stays
   up its 120 frames, or until a key once the play screen is ready; then flip to it and copy it back over the card's
   screen, so both are the play screen again. Then the countdown. Measure both loads in B7.
@@ -548,11 +549,11 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
 
 - **The bundle's folder.** `STAX.APP` holds the program and its data. At startup the game finds it as EDIT finds
   its own: `STAX.APP` in the current folder if there is one, otherwise `SYSTEM:/System/Commands/STAX.APP`; every data
-  file is opened by its path there.
+  file is opened by its path there. Installing the game is copying the bundle: nothing is kept outside it.
 - Screens, the sheet, the font and the sprite images by `vid_fload`; tunes and the sound bank by `snd_fload`; each
   file opened with `fs_open` and closed after its load.
 - Missing or bad `STAX.UI`, `STAX.FNT`, `STAX.SPR` or `TITLE.SCR`: give the display back, print one line on the
-  errors stream (`con_eputs`), exit with a non-zero code. A missing backdrop: a plain `$111` screen. A missing
+  errors stream (`con_eputs`), exit with a non-zero code. A missing or short backdrop: a plain `$111` screen. A missing
   `.SID` or `STAX.SFX`: no music or no effects.
 - `HISCORE.DAT` (the top score) and `SETTINGS.DAT` (one record), in the bundle, read at startup and written on
   change; a write that fails is reported once on the errors stream and play goes on.
@@ -591,7 +592,7 @@ each and a total (`staxtest: 214 passed, 0 failed`); `test/engine.test` runs it 
 - **Pixels** with `pixel X Y RGB`: points on the title plate, the panels and the well's frame against the mockups'
   PNGs; a locked cell and the falling piece's sprite at their places; `screen FILE` to save a frame for a look.
 - **Required:** the title shown; a game starts with its job card; hold right and the piece reaches the wall (the
-  sprite's pixels at column 9); hard drop and the well's pixels; pause blanks the well; Q returns to `SYSTEM:/>`;
+  sprite's pixels at column 9); hard drop and the well's pixels; pause blanks the well; Q returns to the shell;
   `STAX.UI` missing gives the error line and the prompt; and `STAX -T`, a built-in replay through the real program
   that prints the final score and the state's checksum, against golden values.
 

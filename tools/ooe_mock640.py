@@ -587,7 +587,8 @@ BOARD = base.BOARD
 GB = base.GAMEOVER_BOARD
 
 
-def scr_title(bg):
+def title_plate(bg):
+    """The title's picture with what never changes on it: the plate, the stamp and the menu's empty panel."""
     img = bg.copy()
     d = ImageDraw.Draw(img)
     d.rounded_rectangle([96, 16, 543, 214], radius=10, fill=PANEL)
@@ -598,6 +599,11 @@ def scr_title(bg):
     stamp(img, 338, 166, "STACK FAST")
     d.rounded_rectangle([176, 316, 463, 432], radius=8, fill=PANEL)
     d.rounded_rectangle([182, 322, 457, 426], radius=6, outline=LINE)
+    return img
+
+
+def scr_title(bg):
+    img = title_plate(bg)
     for i, (s, sel) in enumerate((("START JOB", True), ("JOB 01", False), ("SETTINGS", False), ("QUIT", False))):
         y = 334 + i * 22
         text(img, 224, y, s, BONE if sel else DIM)

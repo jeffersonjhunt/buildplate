@@ -14,8 +14,8 @@ platform is the OO-2 under OODOS 2.x, built with the OO-2 SDK (spec, "Rules of t
 ## B0 — Scaffold
 
 - `Makefile` after oocs's `examples/starter`: `OO2SDK` (the SDK's folder; the version pinned in the README),
-  `cl65 -t oodos -O` with warnings as errors, `make` (the bundle `build/STAX.APP`), `make card` (`oo2-mkcard
-  --command STAX.APP=build/STAX.APP`), `make run`, `make test`, `make assets` (runs `tools/`), `make clean`.
+  `cl65 -t oodos -O` with warnings as errors, `make` (the bundle `build/STAX.APP`), `make card` (the test
+  card: OODOS and a volume, `STAX:`, with the bundle on it), `make run`, `make test`, `make assets` (runs `tools/`), `make clean`.
 - `src/stax.c`: checks for the video card (`vid_info`), prints `stax: ready`, and returns 0; prints why on the
   errors stream and returns non-zero without one.
 - `test/stax.test`: an `oo2-test` script that boots the card (video card fitted), runs `STAX` and waits for

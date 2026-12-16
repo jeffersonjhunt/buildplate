@@ -53,6 +53,7 @@ struct screen {
     unsigned font;           /* the font, 256 x 16 bytes */
     unsigned sprimg;         /* the sprite images, I4, 4096 bytes */
     unsigned well;           /* the well's bitmap, WELL_W x WELL_H RGB444 (the locked cells' pixels) */
+    unsigned drop;           /* the backdrop: the picture behind everything, 640x480 RGB444 */
     unsigned prev;           /* the pieces' preview pictures, 7 slots of PREV_W x PREV_H RGB444 */
     unsigned front;          /* 0: screen A is shown, 1: screen B is shown */
     unsigned char spr[SPR_COUNT * 8u]; /* the sprite entries, written at the flip */
@@ -60,13 +61,20 @@ struct screen {
     unsigned int list_len;   /* draw commands pending */
 };
 
-/* Allocate the surfaces, load the assets, set up the layer, the display (sprites on, VDF_FULL, the image
+/* Find the bundle, allocate the surfaces, load the assets, set up the layer, the display (sprites on, VDF_FULL, the image
  * surface) and the palette. 0 or the error. */
 unsigned screen_init(struct screen *s);
 
 /* Append a draw command for the back screen and send it there now. The command's destination surface is
- * rewritten to the back (arg byte 0 for FILL/TEXT, byte 6 for COPY). 0, or E_FULL if the list is full. */
+ * rewritten to the back (arg byte 0 for FILL/TEXT, byte 6 for COPY/BLIT). 0, or E_FULL if the list is full. */
 unsigned screen_draw(struct screen *s, unsigned op, const void *args, unsigned arglen);
+
+/* Load one of the bundle's screens ("BG01.SCR") into the backdrop surface. The screens shown do not change. 0, or the
+ * error, and then the backdrop is plain. */
+unsigned screen_load(struct screen *s, const char *name);
+
+/* Give up: the display back, "stax: " and what on the errors stream, and out with a non-zero code. */
+void screen_fatal(const char *what, const char *name);
 
 /* A one-shot VOP_COPY to named surfaces, sent now and NOT kept in the frame's list (it is not part of this
  * frame's picture, so it is not replayed on the flip): copying into the well's bitmap (the sheet's cell

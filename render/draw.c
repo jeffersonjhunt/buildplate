@@ -57,6 +57,28 @@ static unsigned copy_to_back(struct screen *s, unsigned surf, unsigned sx, unsig
     return screen_draw(s, VOP_COPY, a, 16);
 }
 
+unsigned draw_backdrop(struct screen *s, unsigned x, unsigned y, unsigned w, unsigned h)
+{
+    return copy_to_back(s, s->drop, x, y, x, y, w, h);
+}
+
+/* One of the sheet's frame ends to the back: its key pixels, outside the rounded corners, are left out. */
+static unsigned blit_frame(struct screen *s, unsigned sy, unsigned dx, unsigned dy, unsigned w, unsigned h)
+{
+    unsigned char a[24];
+    memset(a, 0, sizeof a);
+    *(unsigned *)(a + 0) = s->sheet;
+    *(unsigned *)(a + 2) = FRAME_X;
+    *(unsigned *)(a + 4) = sy;
+    *(unsigned *)(a + 8) = dx;
+    *(unsigned *)(a + 10) = dy;
+    *(unsigned *)(a + 12) = w;
+    *(unsigned *)(a + 14) = h;
+    a[16] = 4;                                  /* KEY: a source pixel of the key's value is not drawn */
+    *(unsigned *)(a + 18) = FRAME_KEY;
+    return screen_draw(s, VOP_BLIT, a, 24);
+}
+
 /* The sheet's cell for a board value (0 empty, 1-7 a piece). */
 static unsigned cell_of(int t)
 {
@@ -142,6 +164,11 @@ void well_tick(struct screen *s)
     }
     /* What fell into sight at the top, and the row that was the sliver: its empty cells are another colour. */
     for (r = TOP - flash_n; r <= TOP; r++) well_row(s, r);
+}
+
+int well_flashing(void)
+{
+    return flash_left > 0;
 }
 
 void well_grey_row(struct screen *s, int row)
@@ -247,25 +274,28 @@ static unsigned text_centred(struct screen *s, unsigned mid, unsigned y, unsigne
     return screen_text(s, mid - (unsigned)strlen(str) * 8, y, fg, str);
 }
 
-static unsigned outline(struct screen *s, unsigned x0, unsigned y0, unsigned x1, unsigned y1, unsigned px)
+/* A frame h high at (x, y): its ends from the sheet at sy, each cap high, and between them the panel, inset from the
+ * sides, with its line (line wide) 6 pixels in. */
+static unsigned draw_box(struct screen *s, unsigned sy, unsigned w, unsigned cap, unsigned inset, unsigned line,
+                         unsigned px, unsigned x, unsigned y, unsigned h)
 {
-    unsigned w = x1 - x0 + 1, h = y1 - y0 + 1, e;
-    e = draw_fill(s, x0, y0, w, 1, px);
-    if (!e) e = draw_fill(s, x0, y1, w, 1, px);
-    if (!e) e = draw_fill(s, x0, y0, 1, h, px);
-    if (!e) e = draw_fill(s, x1, y0, 1, h, px);
+    unsigned mid = h - 2 * cap, e;
+    e = blit_frame(s, sy, x, y, w, cap);
+    if (!e) e = blit_frame(s, sy + cap, x, y + h - cap, w, cap);
+    if (!e) e = draw_fill(s, x + inset, y + cap, w - 2 * inset, mid, C_PANEL);
+    if (!e) e = draw_fill(s, x + 6, y + cap, line, mid, px);
+    if (!e) e = draw_fill(s, x + w - 6 - line, y + cap, line, mid, px);
     return e;
 }
 
-/* A panel: its fill, its line 6 pixels in, and its label cut into the line. */
-static unsigned draw_panel(struct screen *s, unsigned x0, unsigned y0, unsigned x1, unsigned y1, const char *label)
+/* A side panel, its label cut into the line. */
+static unsigned draw_panel(struct screen *s, unsigned x, unsigned y, unsigned h, const char *label)
 {
     unsigned e;
-    e = draw_fill(s, x0, y0, x1 - x0 + 1, y1 - y0 + 1, C_PANEL);
-    if (!e) e = outline(s, x0 + 6, y0 + 6, x1 - 6, y1 - 6, C_LINE);
+    e = draw_box(s, FRAME_SIDE_Y, FRAME_SIDE_W, FRAME_SIDE_CAP, 2, 1, C_LINE, x, y, h);
     if (!e && label) {
-        e = draw_fill(s, x0 + 12, y0, (unsigned)strlen(label) * 16 + 8, 14, C_PANEL);
-        if (!e) e = screen_text(s, x0 + 16, y0, C_ACCENT, label);
+        e = draw_fill(s, x + 12, y, (unsigned)strlen(label) * 16 + 9, 14, C_PANEL);
+        if (!e) e = screen_text(s, x + 16, y, C_ACCENT, label);
     }
     return e;
 }
@@ -278,6 +308,16 @@ static unsigned draw_footer(struct screen *s, const char *keys)
     e = draw_fill(s, 0, 448, 640, 32, C_PANEL);
     if (!e) e = draw_fill(s, 0, 448, 640, 1, C_LINE);
     if (!e) e = text_centred(s, 320, 457, C_LABEL, keys);
+    return e;
+}
+
+unsigned draw_title(struct screen *s)
+{
+    unsigned e = draw_backdrop(s, 0, 0, 640, 480);
+    /* In the menu's panel, until the menu (B10). */
+    if (!e) e = text_centred(s, 320, 354, C_TEXT, "PRESS SPACE");
+    if (!e) e = text_centred(s, 320, 380, C_TEXT, "TO START");
+    if (!e) e = draw_footer(s, "Q QUIT");
     return e;
 }
 
@@ -303,24 +343,24 @@ static unsigned draw_chrome(struct screen *s)
 {
     unsigned e;
 
-    /* The backdrop: a plain fill (B7 loads the job's picture). */
-    e = draw_fill(s, 0, 0, 640, 480, C_PANEL);
-    /* The header */
+    /* The job's picture, whole; and the header over it */
+    e = draw_backdrop(s, 0, 0, 640, 480);
+    if (!e) e = draw_fill(s, 0, 0, 640, 31, C_PANEL);
     if (!e) e = draw_fill(s, 0, 31, 640, 1, C_LINE);
     if (!e) e = copy_to_back(s, s->sheet, PLATE24_X, PLATE24_Y, 16, 4, PLATE24_W, PLATE24_H);
     if (!e) e = copy_to_back(s, s->sheet, NAME_X, NAME_Y, 16 + PLATE24_W + 10, 9, NAME_W, NAME_H);
     if (!e) e = screen_text(s, 448, 9, C_LABEL, "HI");
     if (!e) e = screen_text(s, 496, 9, C_VALUE, "00000000");
 
-    if (!e) e = draw_panel(s, 32, 80, 207, 159, "HOLD");
-    if (!e) e = draw_panel(s, 32, 176, 207, 367, "SHIFT");
-    if (!e) e = draw_panel(s, 432, 80, 607, 351, "NEXT");
+    if (!e) e = draw_panel(s, 32, 80, 80, "HOLD");
+    if (!e) e = draw_panel(s, 32, 176, 192, "SHIFT");
+    if (!e) e = draw_panel(s, 432, 80, 272, "NEXT");
     if (!e) e = screen_text(s, 48, 208, C_LABEL, "OUTPUT");
     if (!e) e = screen_text(s, 48, 264, C_LABEL, "JOB");
     if (!e) e = screen_text(s, 48, 320, C_LABEL, "LAYERS");
 
     /* The well's frame */
-    if (!e) e = draw_fill(s, 224, 64, 192, 368, C_WELL);
+    if (!e) e = draw_box(s, FRAME_WELL_Y, FRAME_WELL_W, FRAME_WELL_CAP, 2, 1, C_LINE, 224, 64, 368);
 
     if (!e) e = draw_footer(s, KEYS_PLAY);
     return e;
@@ -375,7 +415,7 @@ void draw_sprites_hide(struct screen *s)
 
 unsigned draw_callout(struct screen *s, const char *line1, const char *line2)
 {
-    unsigned e = draw_panel(s, 32, 384, 207, 431, 0);
+    unsigned e = draw_panel(s, 32, 384, 48, 0);
     if (!e) e = text_centred(s, 120, 391, C_VALUE, line1);
     if (!e) e = text_centred(s, 120, 409, C_TEXT, line2);
     return e;
@@ -383,7 +423,7 @@ unsigned draw_callout(struct screen *s, const char *line1, const char *line2)
 
 unsigned draw_callout_clear(struct screen *s)
 {
-    return draw_fill(s, 32, 384, 176, 48, C_PANEL);
+    return draw_backdrop(s, 32, 384, 176, 48);
 }
 
 unsigned draw_pause(struct screen *s)
@@ -411,8 +451,7 @@ unsigned draw_line_stop(struct screen *s, const struct game *g)
     char b[10];
     unsigned e;
 
-    e = draw_fill(s, 212, 148, 216, 193, C_PANEL);
-    if (!e) e = outline(s, 218, 154, 421, 334, C_ALERT);
+    e = draw_box(s, FRAME_STOP_Y, FRAME_STOP_W, FRAME_STOP_CAP, 0, 2, C_ALERT, 212, 148, 193);
     if (!e) e = text_centred(s, 320, 170, C_ALERT, "LINE STOP");
     if (!e) e = screen_text(s, 236, 202, C_LABEL, "OUTPUT");
     if (!e) e = screen_text(s, 236, 220, C_VALUE, digits(b, g->score, 8));

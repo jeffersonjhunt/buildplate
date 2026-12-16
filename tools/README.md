@@ -20,9 +20,16 @@ python3 -I tools/mkreference.py --songs   # and audio/songs/ (needs ffmpeg)
 | `stax_music.py` | job 1's theme melody (`MEL_A`, `MEL_B`), which `stax_album.py` uses; also the first draft's tracker |
 | `stax_sfx.py` | the sixteen effects as samples for the sound card's bank |
 
-To come, per [../PLAN.md](../PLAN.md): `gentables.py` (B4, the gravity table), `mkuisheet.py` (B2, the UI sheet,
-font and sprite images), `mkscreens.py` (B7, the `.SCR` screens), `mksid.py` (B8, the PSID tunes) and `mkbank.py`
-(B9, `STAX.SFX`).
+The build runs these itself:
+
+| Script | Makes |
+| --- | --- |
+| `mkuisheet.py` | the UI sheet, the font, the sprite images, and the headers that go with them |
+| `mkscreens.py` | the `.SCR` screens: the title, the ten job cards, the ten backdrops behind play |
+| `gentables.py` | `engine/gravity.h`, the jobs' speeds (run by hand; the header is committed) |
+| `jobplan.c` | `make jobplan`: the keys in `test/job.test` that clear job 1's ten lines |
+
+To come, per [../PLAN.md](../PLAN.md): `mksid.py` (B8, the PSID tunes) and `mkbank.py` (B9, `STAX.SFX`).
 
 `sidtrack.play()` is the golden reference for the music: the 6502 play routine must produce the same SID
 registers, frame for frame.

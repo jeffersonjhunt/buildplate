@@ -23,6 +23,12 @@
 /* A VOP_FILL through the draw list, to the back buffer (x, y, w, h, colour). */
 unsigned draw_fill(struct screen *s, unsigned x, unsigned y, unsigned w, unsigned h, unsigned px);
 
+/* The backdrop, there: what uncovers it. */
+unsigned draw_backdrop(struct screen *s, unsigned x, unsigned y, unsigned w, unsigned h);
+
+/* The title: its picture (already the backdrop), and the keys. */
+unsigned draw_title(struct screen *s);
+
 /* Make the pieces' preview pictures from the sheet. Once, after screen_init. */
 void draw_init(struct screen *s);
 
@@ -44,6 +50,7 @@ void draw_sprites_hide(struct screen *s);
 void well_rebuild(struct screen *s);
 void well_lock(struct screen *s, const struct game *g);
 void well_tick(struct screen *s);
+int well_flashing(void);     /* 1 while the rows cleared still show */
 void well_grey_row(struct screen *s, int row);
 unsigned draw_well(struct screen *s);
 

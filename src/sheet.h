@@ -24,12 +24,6 @@
 #define WELL_ROW_W  160u
 #define WELL_ROW_H  16u
 
-/* panel corners, row 2 */
-#define CORNER_LINE_X 0u
-#define CORNER_LINE_Y 32u
-#define CORNER_PAN_X  8u
-#define CORNER_PAN_Y  32u
-
 /* OO-2 plate, 24 px (header) */
 #define PLATE24_X  0u
 #define PLATE24_Y  48u
@@ -42,30 +36,20 @@
 #define NAME_W  192u
 #define NAME_H  16u
 
-/* OO-2 plate, 48 px (title) */
-#define PLATE48_X  0u
-#define PLATE48_Y  80u
-#define PLATE48_W  48u
-#define PLATE48_H  48u
+/* the panels' ends: each the top, then the bottom under it; the blit's key is what lies outside them */
+#define FRAME_KEY  0xF0Fu
+#define FRAME_X  400u
+#define FRAME_SIDE_Y  0u
+#define FRAME_SIDE_W  176u
+#define FRAME_SIDE_CAP  14u
+#define FRAME_WELL_Y  32u
+#define FRAME_WELL_W  192u
+#define FRAME_WELL_CAP  14u
+#define FRAME_STOP_Y  64u
+#define FRAME_STOP_W  216u
+#define FRAME_STOP_CAP  16u
 
-/* ONE OFF at 3x (title) */
-#define TITLE_ONEOFF_X  56u
-#define TITLE_ONEOFF_Y  76u
-#define TITLE_ONEOFF_W  168u
-#define TITLE_ONEOFF_H  21u
-
-/* STAX at 8x with shadow (title) */
-#define TITLE_STAX_X  56u
-#define TITLE_STAX_Y  100u
-#define TITLE_STAX_W  256u
-#define TITLE_STAX_H  56u
-
-/* stamps */
-#define STAMP_FAST_X  0u
-#define STAMP_FAST_Y  160u
-#define STAMP_FAST_W  200u
-#define STAMP_FAST_H  20u
-
+/* the stamp */
 #define STAMP_HI_X  200u
 #define STAMP_HI_Y  160u
 #define STAMP_HI_W  200u

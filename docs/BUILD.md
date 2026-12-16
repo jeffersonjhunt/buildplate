@@ -5,14 +5,14 @@ How to get a clean build and run the tests, on a fresh machine. The what is in [
 
 ## The OO-2 SDK
 
-- **Version:** 0.1.0, pinned in [../README.md](../README.md). Do not build anything from the OOCS repos' sources.
-- **Download** (linux-arm64): `https://assets.oneoffendeavors.com/oo-2/sdk/0.1.0/oo2-sdk-0.1.0-linux-arm64.tar.gz`.
+- **Version:** 0.2.0 (OODOS 2.9), pinned in [../README.md](../README.md). Do not build anything from the OOCS repos' sources.
+- **Download** (linux-arm64): `https://assets.oneoffendeavors.com/oo-2/sdk/0.2.0/oo2-sdk-0.2.0-linux-arm64.tar.gz`.
 - **Install** to `~/oo2-sdk/` (a sibling of `workspace/`, outside the repo so the repo never carries the toolchain):
   ```
   mkdir -p ~/oo2-sdk
-  curl -sSL https://assets.oneoffendeavors.com/oo-2/sdk/0.1.0/oo2-sdk-0.1.0-linux-arm64.tar.gz \
+  curl -sSL https://assets.oneoffendeavors.com/oo-2/sdk/0.2.0/oo2-sdk-0.2.0-linux-arm64.tar.gz \
     | tar xz -C ~/oo2-sdk
-  # -> ~/oo2-sdk/oo2-sdk-0.1.0-linux-arm64/   (bin/, include/, lib/, cfg/, asminc/, README.txt)
+  # -> ~/oo2-sdk/oo2-sdk-0.2.0-linux-arm64/   (bin/, include/, lib/, cfg/, asminc/, README.txt)
   ```
 - The folder is self-contained: `bin/cl65`, `ca65`, `ar65`, `ld65`, `od65`, `oo2-mkcard`, `oo2-run`, `oo2-test`,
   `ooe-emulator`, `mkfs.oofs`, `oofs`; `include/os.h` + `oodos.h`; `lib/os.lib` + `oodos.lib`; `cfg/*.cfg`;
@@ -24,15 +24,28 @@ How to get a clean build and run the tests, on a fresh machine. The what is in [
 The Makefile takes `OO2SDK`, the folder holding `bin/` and `README.txt`. Set it once for the session:
 
 ```
-export OO2SDK=~/oo2-sdk/oo2-sdk-0.1.0-linux-arm64
+export OO2SDK=~/oo2-sdk/oo2-sdk-0.2.0-linux-arm64
 make            # build/STAX.816, its map and labels
-make card       # build/stax.img, the OODOS card with STAX on it
+make app        # build/STAX.APP: the bundle, the game as it ships
+make card       # build/STAX.img: the test card, OODOS and a volume, STAX:, with the bundle on it
 make run        # boot that card in the emulator
 make test       # headless: test/stax.test (+ the engine's, from B3)
 make clean
 ```
 
 `make OO2SDK=/path/to/...` overrides per invocation. `OO2SDK` is not committed; it is the machine's SDK path.
+
+## Installing the game
+
+`build/STAX.APP` is the whole game. On an OO-2 with it on a mounted volume, copy it to a folder, or to
+`SYSTEM:/System/Commands` to run `STAX` from anywhere (OODOS 2.9's `COPY` copies a folder whole; 2.4's does not):
+
+```
+COPY STAX:/STAX.APP SYSTEM:/System/Commands
+```
+
+It is about 13 MB, so `SYSTEM:` must have the room: the SDK's card's has not. Started by a path from some other folder
+(`GAMES:/STAX`), the game can't find its files, for OODOS does not tell a program where it is: `CD` there first.
 
 ## The OOCS reference repos (read-only)
 

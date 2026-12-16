@@ -1,6 +1,6 @@
 # STAX, unit B3: the engine core. Runs STAXTEST on the card and checks that all tests pass.
 fail staxtest: error
-wait SYSTEM:/>
+wait STAX:/>
 usb STAXTEST\r
 sleep 30000
 screen-shows 0 failed
