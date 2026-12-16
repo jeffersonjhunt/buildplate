@@ -74,7 +74,7 @@ sleep 4000
 pixel 248 104 211
 pixel 251 165 211
 
-# Pause and quit (Q): the console prints "stax: ended" and the process returns to the shell.
+# Pause and quit (Q): the console prints "stax: ended" with one song started, and the process returns to the shell.
 key down esc
 sleep 150
 key up esc
@@ -82,11 +82,12 @@ sleep 100
 key down q
 sleep 150
 key up q
-wait stax: ended
+wait tunes 1
 wait STAX:/>
 
-# A bundle in another folder, without job 1's card and with only half of its picture: the card is plain with the job's
-# number, play is on a plain backdrop, top and bottom, and the game goes on.
+# A bundle in another folder, without job 1's card, with half of its picture and a song that jams: the card is plain
+# with the job's number, play is on a plain backdrop, top and bottom, the song is started twice and then left, and the
+# game goes on.
 usb CD BARE\r
 wait STAX:/BARE>
 usb STAX\r
@@ -111,7 +112,7 @@ sleep 100
 key down q
 sleep 50
 key up q
-wait stax: ended
+wait tunes 2
 wait STAX:/BARE>
 usb CD STAX:/NOUI\r
 wait STAX:/NOUI>

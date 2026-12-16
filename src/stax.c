@@ -15,6 +15,7 @@
 #include "screen.h"
 #include "draw.h"
 #include "sheet.h"
+#include "sound.h"
 
 /* The states (the spec's flow). */
 enum {
@@ -132,8 +133,9 @@ static void quit(void)
     if (replay) {
         printf("stax: -T score %lu sum %lu\n", (unsigned long)g.score, board_sum());
     } else {
-        printf("stax: ended, score %lu\n", (unsigned long)g.score);
+        printf("stax: ended, score %lu, tunes %u\n", (unsigned long)g.score, sound_tunes);
     }
+    sound_close();
     in_close();
     vid_close();
     os_exit(0);
@@ -165,6 +167,7 @@ static void frame_title(void)
 
     if (!entered) {
         entered = 1;
+        sound_stop();
         draw_sprites_hide(&scr);
         if (screen_load(&scr, "TITLE.SCR")) {
             in_close();
@@ -232,6 +235,7 @@ static void frame_jobcard(void)
         if (pressed & ACT_PAUSE && g.job > 1) pause_due = 1;
         loaded = 1;
         since = tm_ms();
+        sound_job(job);
         (void)screen_load(&scr, job_file("BG", job));
         return;
     }
@@ -267,7 +271,10 @@ static void frame_countdown(void)
         else draw_play();
     }
     if (frames_left <= 0) {
-        if (resuming) draw_play();
+        if (resuming) {
+            draw_play();
+            sound_resume();
+        }
         enter(ST_PLAYING);
         return;
     }
@@ -376,6 +383,7 @@ static void frame_playing(void)
     (void)draw_frame(&scr, &g, events);
     if (g.state == 2) {
         draw_sprites_hide(&scr);
+        sound_stop();
         enter(ST_OVER);
         return;
     }
@@ -396,6 +404,7 @@ static void frame_paused(void)
 
     if (!entered) {
         entered = 1;
+        sound_pause();
         if (pause_due) {
             /* From the job card: the play screen is not there yet. */
             pause_due = 0;
@@ -481,7 +490,7 @@ int main(void)
     if (e) fatal(1, "screen init");
     draw_init(&scr);
 
-    e = input_open();
+    e = input_open(!replay && sound_open());
     if (e) fatal(1, e == E_BUSY ? "keyboard held" : "input error");
 
     if (replay) {

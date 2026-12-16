@@ -11,6 +11,7 @@
 #include <os.h>
 #include "engine.h"
 #include "input.h"
+#include "sound.h"
 
 /* The keyboard's HID usages, as the OO-2 emulator's USB card sends them (ooe-6502's headless KEY_NAMES and key_of:
  * a letter is $04 + its alphabet position, the arrows $4F-$52, space $2C, esc $29). A key's usage is the same on
@@ -56,9 +57,9 @@ static uint32_t key_action(const struct in_event *ev)
 
 uint32_t input_time;
 
-unsigned input_open(void)
+unsigned input_open(int sound)
 {
-    return in_open(INK_KEY, INO_TAKE);
+    return in_open(sound ? INK_KEY | INK_SOUND : INK_KEY, INO_TAKE);
 }
 
 void input_poll(struct engine *e)
@@ -70,6 +71,7 @@ void input_poll(struct engine *e)
         for (i = 0; i < done; i++) {
             /* Events were dropped before this one, a key's up perhaps among them: nothing is known to be held. */
             if (ev[i].flags & IEF_LOST) e->held = 0;
+            if (ev[i].kind == IEK_SOUND) sound_event(&ev[i]);
             if (ev[i].kind != IEK_KEY) continue;
             if (!(ev[i].flags & (IEF_UP | IEF_REPEAT))) e->pressed |= ACT_ANY;
             act = key_action(&ev[i]);

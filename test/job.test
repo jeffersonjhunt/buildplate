@@ -684,5 +684,6 @@ sleep 200
 key down q
 sleep 50
 key up q
-wait stax: ended
+# Two songs were started: job 1's and job 2's.
+wait tunes 2
 wait STAX:/>

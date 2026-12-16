@@ -9,12 +9,14 @@
 
 #include "engine.h"
 
-/* Open the input device (the keyboard, with INO_TAKE so the game keeps the USB keyboard from the console). Returns
- * OODOS's error, 0 on success; the caller closes it with in_close. */
-unsigned input_open(void);
+/* Open the input device (the keyboard, with INO_TAKE so the game keeps the USB keyboard from the console), and with
+ * sound the sound card's events in its queue too. Returns OODOS's error, 0 on success; the caller closes it with
+ * in_close. */
+unsigned input_open(int sound);
 
 /* Drain the events waiting and update the engine's held and pressed masks. Non-blocking: it reads whatever is
- * there now, so a key pressed and released within one frame still reaches the pressed mask (the tap test). */
+ * there now, so a key pressed and released within one frame still reaches the pressed mask (the tap test). The sound card's
+ * events go to sound_event. */
 void input_poll(struct engine *e);
 
 /* When the last key press happened (the event's own milliseconds): part of a new game's seed. */

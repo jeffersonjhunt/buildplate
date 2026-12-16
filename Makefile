@@ -6,6 +6,7 @@
 #   make card       build/STAX.img: a test card, the SDK's OODOS card and a volume, STAX:, with the bundle on it
 #   make run        boot that card in the emulator
 #   make test       the game's and engine's tests, headless
+#   make sidtest    the songs, every frame, on a 6502 here (make test plays parts of them on the card)
 #   make clean
 #
 # Every target but staxtest and clean draws the assets first, which needs tools/requirements.txt (Pillow).
@@ -13,7 +14,7 @@
 OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and README.txt; docs/BUILD.md)
 
 NAME   := STAX
-SRC    := src/stax.c src/engine.c src/input.c render/screen.c render/draw.c \
+SRC    := src/stax.c src/engine.c src/input.c src/sound.c src/files.c render/screen.c render/draw.c \
           engine/pieces.c engine/rng.c engine/board.c engine/srs.c engine/game.c
 # The headers the sheet's tool writes; the engine's tests need none of them, nor the tool.
 GENHDR := src/sheet.h src/sprpal.h
@@ -23,7 +24,7 @@ CFLAGS := -t oodos -O --warnings-as-errors -I. -Isrc -Irender
 B      := build
 APP    := $(B)/$(NAME).APP
 
-TESTS  := test/stax.test test/play.test test/job.test test/engine.test
+TESTS  := test/stax.test test/play.test test/job.test test/engine.test test/sid.test
 ENGINE := 1
 
 # STAXTEST: the engine test program, built from the engine's sources and test/staxtest.c.
@@ -58,6 +59,10 @@ card: $(B)/$(NAME).img
 $(B)/STAXTEST.816: $(STAXTEST_SRC) $(ENGHDR) | $(B)
 	$(OO2SDK)/bin/cl65 $(CFLAGS) -m $(B)/STAXTEST.map -Ln $(B)/STAXTEST.lbl -o $@ $(STAXTEST_SRC) os.lib
 
+# STAXSID: the songs on the card's own 6510 and SIDs, against the registers the tracker wrote (test/sid.test).
+$(B)/STAXSID.816: test/staxsid.c | $(B)
+	$(OO2SDK)/bin/cl65 $(CFLAGS) -m $(B)/STAXSID.map -Ln $(B)/STAXSID.lbl -o $@ test/staxsid.c os.lib
+
 # STAXTEST natively, for fast iteration during development.
 $(B)/staxtest: $(STAXTEST_SRC) $(ENGHDR) | $(B)
 	gcc -O2 -I. -Isrc -o $@ $(STAXTEST_SRC)
@@ -67,6 +72,13 @@ jobplan: | $(B)
 	gcc -O2 -I. -Isrc -o $(B)/jobplan tools/jobplan.c engine/*.c src/engine.c
 	$(B)/jobplan
 
+# Every frame of every song, run on a 6502 here and compared with the tracker's.
+$(B)/sidtest: test/sidtest.c | $(B)
+	gcc -O2 -o $@ test/sidtest.c
+
+sidtest: $(B)/sidtest $(B)/sid.stamp
+	$(B)/sidtest $(patsubst %.SID,%,$(wildcard $(B)/sid/*.SID))
+
 staxtest: $(B)/staxtest
 	$(B)/staxtest
 
@@ -74,23 +86,24 @@ staxtest: $(B)/staxtest
 # folder, or to SYSTEM:/System/Commands to run it from anywhere.
 # It is emptied first, so that it holds nothing the game no longer has; the program goes in last, and stands for it.
 DATA   := $(B)/$(NAME).UI $(B)/$(NAME).FNT $(B)/$(NAME).SPR
-$(APP)/COMMAND.816: $(B)/$(NAME).816 $(DATA) $(B)/screens.stamp
+$(APP)/COMMAND.816: $(B)/$(NAME).816 $(DATA) $(B)/screens.stamp $(B)/sid.stamp
 	mkdir -p $(APP)
 	rm -f $(APP)/*
-	cp $(DATA) $(B)/scr/*.SCR $(APP)/
+	cp $(DATA) $(B)/scr/*.SCR $(B)/sid/*.SID $(APP)/
 	cp $(B)/$(NAME).816 $@
 
 # The test card: the SDK's OODOS card with a volume of our own, STAX:, big enough for the game and what is still to
 # come. It holds the bundle, the test programs beside it (they use its files), and two broken bundles: in BARE
-# one without the jobs' pictures but for half of job 1's, and in NOUI one without its data. The card starts in STAX:. (mkfs.oofs makes the volume afresh each time.)
+# one without the jobs' pictures and songs, but for half of job 1's picture and a song that jams, and in NOUI one without its data. The card starts in STAX:. (mkfs.oofs makes the volume afresh each time.)
 VOLSIZE   := 32M
-TESTPROGS := $(B)/STAX-T.816 $(B)/STAX-S.816 $(B)/STAXTEST.816
+TESTPROGS := $(B)/STAX-T.816 $(B)/STAX-S.816 $(B)/STAXTEST.816 $(B)/STAXSID.816
 OOFS       = $(OO2SDK)/bin/oofs $(B)/$(NAME).OOF
 $(B)/$(NAME).OOF: $(APP)/COMMAND.816 $(TESTPROGS)
 	mkdir -p $(B)/bare/$(NAME).APP $(B)/noui/$(NAME).APP
 	rm -f $(B)/bare/$(NAME).APP/* $(B)/noui/$(NAME).APP/*
 	cp $(APP)/COMMAND.816 $(APP)/$(NAME).* $(APP)/TITLE.SCR $(B)/bare/$(NAME).APP/
 	head -c 300000 $(APP)/BG01.SCR > $(B)/bare/$(NAME).APP/BG01.SCR
+	cp $(B)/sid/regs/JAM.SID $(B)/bare/$(NAME).APP/JOB01.SID
 	cp $(APP)/COMMAND.816 $(B)/noui/$(NAME).APP/
 	$(OO2SDK)/bin/mkfs.oofs -q -s $(VOLSIZE) -L $(NAME) $@
 	$(OOFS) cp -r $(APP) :$(NAME).APP
@@ -101,6 +114,7 @@ $(B)/$(NAME).OOF: $(APP)/COMMAND.816 $(TESTPROGS)
 	$(OOFS) mkdir NOUI
 	$(OOFS) cp -r $(B)/noui/$(NAME).APP :NOUI/$(NAME).APP
 	$(OOFS) flags NOUI/$(NAME).APP +bundle
+	$(OOFS) cp -r $(B)/sid/regs :SIDREGS
 	for p in $(TESTPROGS); do $(OOFS) cp $$p :$$(basename $$p) && $(OOFS) settype $$(basename $$p) X816 || exit 1; done
 
 $(B)/$(NAME).img: $(B)/$(NAME).OOF
@@ -110,6 +124,12 @@ $(B)/$(NAME).img: $(B)/$(NAME).OOF
 $(B)/screens.stamp: tools/mkscreens.py tools/mkreference.py tools/stax_backdrops.py tools/ooe_mock640.py \
                     tools/ooe_mock.py $(wildcard art/backdrops/*.png art/livery/*.png) | $(B)
 	python3 tools/mkscreens.py
+	touch $@
+
+# The songs: a .sid each, and what their tests compare them with.
+$(B)/sid.stamp: tools/mksid.py tools/sidtrack.py tools/stax_album.py tools/stax_music.py player/player.s \
+                player/player.cfg | $(B)
+	OO2SDK=$(OO2SDK) python3 tools/mksid.py
 	touch $@
 
 # The assets and the headers that go with them: the UI sheet, the font, the sprites, and where each thing is. One run
@@ -140,4 +160,4 @@ $(B):
 clean:
 	rm -rf $(B)
 
-.PHONY: all app card jobplan run test clean
+.PHONY: all app card jobplan sidtest run test clean
