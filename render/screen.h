@@ -32,9 +32,9 @@ struct draw_cmd {
     unsigned char args[LIST_ARGMAX];
 };
 
-/* The well's bitmap: a persistent 160x320 RGB444 surface holding the well's (the 20 visible rows') pixels.
+/* The well's bitmap: a persistent 160x336 RGB444 surface holding the pixels of the 20 visible rows and the hidden one above.
  * It is the well's source of truth, redrawn only when the well changes (a piece locks, a row clears), and one
- * 160x320 copy per frame blits it to the back. The well is 10 columns x 20 rows, 16 pixels a cell. */
+ * 160x336 copy per frame blits it to the back. It is 10 columns x 21 rows, 16 pixels a cell. */
 #define WELL_W 160u
 #define WELL_H 336u      /* the 20 visible rows and the hidden one just above */
 

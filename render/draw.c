@@ -125,7 +125,7 @@ void well_lock(struct screen *s, const struct game *g)
         (void)screen_fill_raw(s->well, 0, ROW_Y(r), WELL_W, 16, C_FLASH);
     }
     /* Rows cleared, though none may be in sight: what is above them still has to fall. */
-    if (g->clear_count) flash_left = FLASH_FRAMES + 1;
+    if (g->clear_count) flash_left = FLASH_FRAMES;
 }
 
 void well_tick(struct screen *s)

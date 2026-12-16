@@ -6,6 +6,8 @@
 #   make run        boot that card in the emulator
 #   make test       the game's and engine's tests, headless
 #   make clean
+#
+# Every target but staxtest and clean draws the assets first, which needs tools/requirements.txt (Pillow).
 
 OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and README.txt; docs/BUILD.md)
 

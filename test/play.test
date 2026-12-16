@@ -106,6 +106,10 @@ pixel 301 413 35E
 pixel 317 413 211
 pixel 285 397 211
 
+# The top of the well after the fall: an empty row of the well's colour, and the sliver above it of the panel's.
+pixel 253 109 211
+pixel 253 93 111
+
 # The HUD: OUTPUT ends in a 2 (00000212), LAYERS in a 1 (001). The callout's panel comes, and goes.
 pixel 163 241 EDD
 pixel 83 346 111
