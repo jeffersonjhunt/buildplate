@@ -1,7 +1,7 @@
 /* draw.c: the play screen — the game's picture on the double buffer.
  *
  * The well is 10 x 20 visible cells at screen (240,96), 16 pixels a cell, board row 0 at the bottom; the hidden row
- * just above is at y 80. The falling piece and its ghost are sprites. Everything drawn to the screen goes through
+ * just above is the sliver at y 80, drawn with the rest. The falling piece and its ghost are sprites. Everything drawn to the screen goes through
  * the draw list, so the flip replays it on the other buffer and the two converge; the well's own bitmap and the
  * previews are surfaces beside them, drawn at once. The places are the mockups' (tools/ooe_mock640.py).
  *
@@ -15,15 +15,16 @@
 #include "events.h"
 
 #define ROWS 20          /* the visible rows */
+#define TOP  ROWS        /* the hidden row just above, drawn too */
 #define FLASH_FRAMES 6
 
 /* A board cell on the screen: column 0-9, row 0-20 (20 is the hidden row just above, at y 80). */
 #define WEL_X(c)  ((unsigned)(240 + (c) * 16))
 #define WEL_Y(r)  ((unsigned)(96 + (ROWS - 1 - (r)) * 16))
-/* A visible row in the well's bitmap. */
-#define ROW_Y(r)  ((unsigned)((ROWS - 1 - (r)) * 16))
+/* A row, 0-20, in the well's bitmap. */
+#define ROW_Y(r)  ((unsigned)((TOP - (r)) * 16))
 
-/* The flash running in the well's bitmap: frames left, and the visible rows it covers, bottom up. */
+/* The flash running in the well's bitmap: frames left, and the rows in sight it covers, bottom up. */
 static int flash_left;
 static int flash_n;
 static int flash_row[4];
@@ -78,12 +79,16 @@ static void well_cell(struct screen *s, unsigned cell, int c, int r)
     (void)screen_copy_raw(s, s->sheet, cell, 0, s->well, (unsigned)c * 16, ROW_Y(r), 16, 16);
 }
 
-/* One visible row from the board: the empty strip, then its blocks. */
+/* One row from the board: the empty strip (the sliver has its own empty cell), then its blocks. */
 static void well_row(struct screen *s, int r)
 {
     int c;
     unsigned char t;
-    (void)screen_copy_raw(s, s->sheet, WELL_ROW_X, WELL_ROW_Y, s->well, 0, ROW_Y(r), WELL_ROW_W, WELL_ROW_H);
+    if (r == TOP) {
+        for (c = 0; c < (int)BOARD_W; c++) well_cell(s, CELL_SLIVER, c, r);
+    } else {
+        (void)screen_copy_raw(s, s->sheet, WELL_ROW_X, WELL_ROW_Y, s->well, 0, ROW_Y(r), WELL_ROW_W, WELL_ROW_H);
+    }
     if (board_row_fill(r) == 0) return;
     for (c = 0; c < (int)BOARD_W; c++) {
         t = board_cell(c, r);
@@ -95,7 +100,7 @@ void well_rebuild(struct screen *s)
 {
     int r;
     flash_left = 0;
-    for (r = 0; r < ROWS; r++) well_row(s, r);
+    for (r = 0; r <= TOP; r++) well_row(s, r);
 }
 
 void well_lock(struct screen *s, const struct game *g)
@@ -110,12 +115,12 @@ void well_lock(struct screen *s, const struct game *g)
     for (i = 0; i < 4; i++) {
         int c = g->lock_px + SHAPES[g->lock_type][g->lock_rot][i].dx;
         int r = g->lock_py + SHAPES[g->lock_type][g->lock_rot][i].dy;
-        if (r < ROWS) well_cell(s, cell_of(g->lock_type), c, r);
+        if (r <= TOP) well_cell(s, cell_of(g->lock_type), c, r);
     }
     flash_n = 0;
     for (i = 0; i < (int)g->clear_count; i++) {
         int r = g->clear_rows[i];
-        if (r >= ROWS) continue;
+        if (r > TOP) continue;
         flash_row[flash_n++] = r;
         (void)screen_fill_raw(s->well, 0, ROW_Y(r), WELL_W, 16, C_FLASH);
     }
@@ -132,17 +137,17 @@ void well_tick(struct screen *s)
     /* Top row first, so a row falling does not move one still to go. */
     for (i = flash_n - 1; i >= 0; i--) {
         r = flash_row[i];
-        if (r < ROWS - 1)
-            (void)screen_copy_raw(s, s->well, 0, 0, s->well, 0, 16, WELL_W, (unsigned)(ROWS - 1 - r) * 16);
+        if (r < TOP)
+            (void)screen_copy_raw(s, s->well, 0, 0, s->well, 0, 16, WELL_W, (unsigned)(TOP - r) * 16);
     }
-    /* What fell into sight at the top. */
-    for (r = ROWS - flash_n; r < ROWS; r++) well_row(s, r);
+    /* What fell into sight at the top, and the row that was the sliver: its empty cells are another colour. */
+    for (r = TOP - flash_n; r <= TOP; r++) well_row(s, r);
 }
 
 void well_grey_row(struct screen *s, int row)
 {
     int c;
-    if (row < 0 || row >= ROWS) return;
+    if (row < 0 || row > TOP) return;
     for (c = 0; c < (int)BOARD_W; c++) {
         if (board_cell(c, row)) well_cell(s, CELL_GREY, c, row);
     }
@@ -150,7 +155,16 @@ void well_grey_row(struct screen *s, int row)
 
 unsigned draw_well(struct screen *s)
 {
-    return copy_to_back(s, s->well, 0, 0, WEL_X(0), WEL_Y(ROWS - 1), WELL_W, WELL_H);
+    return copy_to_back(s, s->well, 0, 0, WEL_X(0), WEL_Y(TOP), WELL_W, WELL_H);
+}
+
+unsigned draw_well_empty(struct screen *s)
+{
+    int r;
+    unsigned e = draw_fill(s, WEL_X(0), WEL_Y(TOP), WELL_W, 16, C_PANEL);
+    for (r = 0; r < ROWS && !e; r++)
+        e = copy_to_back(s, s->sheet, WELL_ROW_X, WELL_ROW_Y, WEL_X(0), WEL_Y(r), WELL_ROW_W, WELL_ROW_H);
+    return e;
 }
 
 /* ---- The pieces' previews ---- */
@@ -256,6 +270,8 @@ static unsigned draw_panel(struct screen *s, unsigned x0, unsigned y0, unsigned 
     return e;
 }
 
+#define KEYS_PLAY "ESC PAUSE   C HOLD   SPACE DROP"
+
 static unsigned draw_footer(struct screen *s, const char *keys)
 {
     unsigned e;
@@ -303,11 +319,10 @@ static unsigned draw_chrome(struct screen *s)
     if (!e) e = screen_text(s, 48, 264, C_LABEL, "JOB");
     if (!e) e = screen_text(s, 48, 320, C_LABEL, "LAYERS");
 
-    /* The well's frame, and the sliver of the hidden row above it */
+    /* The well's frame */
     if (!e) e = draw_fill(s, 224, 64, 192, 368, C_WELL);
-    if (!e) e = draw_fill(s, WEL_X(0), WEL_Y(ROWS), WELL_W, 16, C_PANEL);
 
-    if (!e) e = draw_footer(s, "ESC PAUSE   C HOLD   SPACE DROP");
+    if (!e) e = draw_footer(s, KEYS_PLAY);
     return e;
 }
 
@@ -374,12 +389,20 @@ unsigned draw_callout_clear(struct screen *s)
 unsigned draw_pause(struct screen *s)
 {
     unsigned i, e;
-    e = draw_fill(s, WEL_X(0), WEL_Y(ROWS - 1), WELL_W, WELL_H, C_PANEL);
+    e = draw_well_empty(s);
     if (!e) e = draw_fill(s, HOLD_X, HOLD_Y, PREV_W, PREV_H, C_PANEL);
     for (i = 0; i < 5 && !e; i++)
         e = draw_fill(s, NEXT_X, NEXT_Y + i * NEXT_PITCH, PREV_W, PREV_H, C_PANEL);
     if (!e) e = text_centred(s, 320, 160, C_VALUE, "LINE HOLD");
     if (!e) e = draw_footer(s, "ESC RESUME   R RESTART   Q QUIT");
+    return e;
+}
+
+unsigned draw_resume(struct screen *s)
+{
+    unsigned e = draw_well_empty(s);
+    if (!e) e = draw_callout_clear(s);
+    if (!e) e = draw_footer(s, KEYS_PLAY);
     return e;
 }
 

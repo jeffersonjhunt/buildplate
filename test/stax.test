@@ -48,12 +48,13 @@ pixel 620 150 111
 pixel 16 464 111
 pixel 16 448 443
 
-# Pause: the well is blanked (the playfield returns to the backdrop's C_PANEL).
+# Pause: an empty well with LINE HOLD across it (the stem of its L).
 key down p
 sleep 150
 key up p
 sleep 100
-pixel 248 104 111
+pixel 248 104 211
+pixel 251 165 FA0
 
 # Resume (P again) goes back to the countdown; let it play out.
 key down p
@@ -61,6 +62,7 @@ sleep 150
 key up p
 sleep 4000
 pixel 248 104 211
+pixel 251 165 211
 
 # Pause and quit (Q): the console prints "stax: ended" and the process returns to the shell.
 key down esc

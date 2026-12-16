@@ -37,7 +37,8 @@ unsigned draw_frame(struct screen *s, const struct game *g, uint32_t events);
 void draw_sprites(struct screen *s, const struct game *g, int ghost_y);
 void draw_sprites_hide(struct screen *s);
 
-/* The well is a bitmap of its own (the 20 visible rows), copied to the back each frame by draw_well.
+/* The well is a bitmap of its own (the 20 visible rows, and the hidden one just above), copied to the back each frame
+ * by draw_well.
  * well_rebuild: all of it from the board. well_lock: after a step that locked a piece, its cells, and white over the
  * rows it cleared. well_tick: once a frame; when the flash is over, the rows above fall. */
 void well_rebuild(struct screen *s);
@@ -50,8 +51,12 @@ unsigned draw_well(struct screen *s);
 unsigned draw_callout(struct screen *s, const char *line1, const char *line2);
 unsigned draw_callout_clear(struct screen *s);
 
-/* Pause: the well blanked, HOLD and NEXT cleared, LINE HOLD and its keys. */
+/* Pause: an empty well, HOLD and NEXT cleared, LINE HOLD and its keys. */
 unsigned draw_pause(struct screen *s);
+
+/* The empty well, for a resume's countdown: what pause hid stays hidden until play starts (draw_frame_full). */
+unsigned draw_well_empty(struct screen *s);
+unsigned draw_resume(struct screen *s);
 
 /* The LINE STOP box (212,148)-(427,340) with OUTPUT, JOB and LAYERS, and its keys. */
 unsigned draw_line_stop(struct screen *s, const struct game *g);

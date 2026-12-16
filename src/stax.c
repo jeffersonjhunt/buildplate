@@ -85,6 +85,7 @@ static int state;                   /* ST_ */
 static int entered;                 /* the state's first frame has been drawn */
 static int replay;                  /* 1 when running -T */
 static int frames_left;             /* the job card's and the countdown's */
+static int resuming;                /* the countdown is a resume's, not a new game's */
 static int callout_left;            /* frames left on the callout, 0 when none shows */
 static int over_rows;               /* game over: the rows greyed so far */
 static int over_tick;
@@ -177,7 +178,7 @@ static void title_draw(void)
     (void)title_copy(PLATE48_X, PLATE48_Y, 296, 30, PLATE48_W, PLATE48_H);
     (void)title_copy(TITLE_ONEOFF_X, TITLE_ONEOFF_Y, 236, 88, TITLE_ONEOFF_W, TITLE_ONEOFF_H);
     (void)title_copy(TITLE_STAX_X, TITLE_STAX_Y, 192, 116, TITLE_STAX_W, TITLE_STAX_H);
-    (void)screen_text(&scr, 152, 334, C_LABEL, "PRESS SPACE TO START");
+    (void)screen_text(&scr, 160, 334, C_LABEL, "PRESS SPACE TO START");
     (void)screen_text(&scr, 272, 457, C_LABEL, "Q QUIT");
 }
 
@@ -193,6 +194,7 @@ static void frame_title(void)
     if (pressed & ACT_QUIT) quit();
     if (pressed & (ACT_HARD | ACT_RIGHT)) {
         game_init(&g, 1, new_seed());
+        resuming = 0;
         enter(ST_JOBCARD);
     }
 }
@@ -222,7 +224,17 @@ static void frame_jobcard(void)
     if (pressed || --frames_left <= 0) enter(ST_COUNTDOWN);
 }
 
-/* ---- Countdown: 3-2-1 over the well, 60 frames each, the piece frozen ---- */
+/* The play screen as the game stands. */
+static void draw_play(void)
+{
+    callout_left = 0;
+    well_rebuild(&scr);
+    (void)draw_frame_full(&scr, &g);
+    draw_sprites(&scr, &g, game_ghost_y(&g));
+}
+
+/* ---- Countdown: 3-2-1 over the well, 60 frames each, the piece frozen. A new game's shows the first piece; a
+ * resume's keeps what pause hid, so a pause is not a free look at the stack ---- */
 
 static void frame_countdown(void)
 {
@@ -234,17 +246,17 @@ static void frame_countdown(void)
     if (!entered) {
         entered = 1;
         frames_left = 60 * 3;
-        callout_left = 0;
-        well_rebuild(&scr);
-        (void)draw_frame_full(&scr, &g);
-        draw_sprites(&scr, &g, game_ghost_y(&g));
+        if (resuming) (void)draw_resume(&scr);
+        else draw_play();
     }
     if (frames_left <= 0) {
+        if (resuming) draw_play();
         enter(ST_PLAYING);
         return;
     }
     if (frames_left % 60 == 0) {
-        (void)draw_well(&scr);
+        if (resuming) (void)draw_well_empty(&scr);
+        else (void)draw_well(&scr);
         b[0] = (char)('0' + frames_left / 60);
         b[1] = 0;
         (void)screen_text(&scr, 312, 200, C_VALUE, b);
@@ -282,6 +294,12 @@ static void callout(void)
     callout_left = 60;
 }
 
+/* Once a frame while a callout may be up: after its second, it goes. */
+static void callout_tick(void)
+{
+    if (callout_left > 0 && --callout_left == 0) (void)draw_callout_clear(&scr);
+}
+
 /* One engine step, and what its events mean for the well and the callout. Returns the events. */
 static uint32_t step(uint32_t held, uint32_t pressed)
 {
@@ -304,7 +322,7 @@ static void frame_playing(void)
         clock_last = now;
         clock_owed = FRAME_THIRDS;
     }
-    if (callout_left > 0 && --callout_left == 0) (void)draw_callout_clear(&scr);
+    callout_tick();
     well_tick(&scr);
 
     /* One step a frame, and one more for each whole frame real time is ahead by, up to MAX_EXTRA. The extra steps
@@ -351,6 +369,7 @@ static void frame_paused(void)
         enter(ST_TITLE);
     } else if (pressed & ACT_PAUSE) {
         g.state = 0;
+        resuming = 1;
         enter(ST_COUNTDOWN);
     }
 }
@@ -361,18 +380,19 @@ static void frame_over(void)
 {
     uint32_t pressed = read_keys();
 
+    callout_tick();
     if (!entered) {
         entered = 1;
         over_rows = 0;
         over_tick = 0;
         well_rebuild(&scr);
         (void)draw_well(&scr);
-    } else if (over_rows < 20) {
+    } else if (over_rows < 21) {
         if (++over_tick >= 2) {
             over_tick = 0;
             well_grey_row(&scr, over_rows++);
             (void)draw_well(&scr);
-            if (over_rows == 20) (void)draw_line_stop(&scr, &g);
+            if (over_rows == 21) (void)draw_line_stop(&scr, &g);
         }
     }
     if (pressed & ACT_QUIT) quit();

@@ -114,20 +114,28 @@ pixel 100 390 443
 sleep 1500
 pixel 100 390 111
 
-# Pause hides the well, the piece and its ghost; resume brings the well back.
+# Pause hides the stack, HOLD and NEXT behind an empty well. A resume's countdown still does: a pause is no free look.
+# They are back when play starts.
 key down esc
 sleep 50
 key up esc
 sleep 150
-pixel 285 413 111
-pixel 301 413 111
+pixel 285 413 211
+pixel 301 413 211
+pixel 101 109 111
+pixel 251 165 FA0
 key down esc
 sleep 50
 key up esc
 sleep 400
+pixel 285 413 211
+pixel 301 413 211
+pixel 101 109 111
+pixel 251 165 211
+sleep 3600
 pixel 285 413 B40
 pixel 301 413 35E
-sleep 3600
+pixel 101 109 E31
 
 # Stack to the top: the well greys and the LINE STOP box stays on it.
 key down space
@@ -183,7 +191,8 @@ pixel 285 413 333
 pixel 218 200 F42
 pixel 300 300 111
 
-# R: the title, its plate and its name. A new game has an empty well and no score.
+# R: the title, its plate and its name. Any key skips the job card, one the game does not use
+# among them. A new game has an empty well and no score.
 key down r
 sleep 50
 key up r
@@ -194,14 +203,199 @@ key down space
 sleep 50
 key up space
 sleep 400
-key down x
+key down enter
 sleep 50
-key up x
+key up enter
 sleep 400
 pixel 285 413 211
 pixel 163 241 111
 pixel 333 93 B40
 sleep 3600
+
+# Up to the hidden row just above the well: what locks there is drawn (the Z's upper half).
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down left
+sleep 50
+key up left
+sleep 120
+key down left
+sleep 50
+key up left
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+pixel 269 93 E31
+pixel 285 93 E31
+
+# From pause R restarts too. A row cleared and the top reached within a second: the callout goes all the same.
+key down esc
+sleep 50
+key up esc
+sleep 120
+key down r
+sleep 50
+key up r
+sleep 120
+sleep 200
+key down space
+sleep 50
+key up space
+sleep 120
+sleep 300
+key down enter
+sleep 50
+key up enter
+sleep 120
+sleep 3800
+key down left
+sleep 600
+key up left
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 120
+key down c
+sleep 50
+key up c
+sleep 120
+key down right
+sleep 600
+key up right
+sleep 120
+key down space
+sleep 50
+key up space
+sleep 60
+pixel 100 390 443
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+key down space
+sleep 25
+key up space
+sleep 25
+pixel 100 390 443
+sleep 2500
+pixel 218 200 F42
+pixel 100 390 111
+key down r
+sleep 50
+key up r
+sleep 120
+sleep 200
+key down space
+sleep 50
+key up space
+sleep 120
+sleep 300
+key down enter
+sleep 50
+key up enter
+sleep 120
+sleep 3800
 
 # Q does nothing in play; from pause it ends the game.
 key down q

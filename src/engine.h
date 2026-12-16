@@ -20,6 +20,7 @@ enum {
     ACT_QUIT     = 1u << 8,
     ACT_ROT_180  = 1u << 9,
     ACT_RESTART  = 1u << 10,
+    ACT_ANY      = 1u << 11,   /* pressed only: some key went down, whether or not the game uses it */
 };
 
 /* The input masks: what is held, and what was pressed since the last read. */

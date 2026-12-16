@@ -4,7 +4,8 @@ A falling-block puzzle game for the OO-2: a W65C816S at 10.23 MHz running OODOS 
 screen, full-resolution sprites, two SIDs and an ES5503. Ten jobs, each with its own backdrop and song, getting
 faster, then endless overtime. Tagline: STACK FAST. Written in C with the OO-2 SDK.
 
-**Status:** B0–B6 built: the game plays, on a plain backdrop and without sound. What is next is on the
+**Status:** B0–B6 built, but for gamepads (B1): the game plays from the keyboard, on a plain backdrop and without
+sound. What is next is on the
 [STAX board](https://git.tworivers:9443/jeffersonjhunt/-/projects/2).
 
 Esc or P pauses; Q quits, from the title, pause or game over. The rest of the keys are in the spec ("Controls and input").

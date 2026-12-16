@@ -58,7 +58,7 @@ uint32_t input_time;
 
 unsigned input_open(void)
 {
-    return in_open(INK_KEY | INK_GAME, INO_TAKE);
+    return in_open(INK_KEY, INO_TAKE);
 }
 
 void input_poll(struct engine *e)
@@ -68,7 +68,10 @@ void input_poll(struct engine *e)
     uint32_t act;
     while (in_read(ev, 8, 0, &done) == 0) {
         for (i = 0; i < done; i++) {
+            /* Events were dropped before this one, a key's up perhaps among them: nothing is known to be held. */
+            if (ev[i].flags & IEF_LOST) e->held = 0;
             if (ev[i].kind != IEK_KEY) continue;
+            if (!(ev[i].flags & (IEF_UP | IEF_REPEAT))) e->pressed |= ACT_ANY;
             act = key_action(&ev[i]);
             if (!act) continue;
             if (ev[i].flags & IEF_UP)

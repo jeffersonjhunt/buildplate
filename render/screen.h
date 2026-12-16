@@ -21,7 +21,7 @@
  * state frame holds only the well's blit and the parts that changed (the flash and the callout on a clear, the
  * HUD/HOLD/NEXT on their events): a few commands, under the spec's 2 KB. The one-time draw_frame_full frame
  * (the resume, the first countdown after the job card) holds the whole chrome plus the well, the HUD, HOLD and
- * NEXT (~84 commands), so the list must be large enough for that. 128 x (4 + 4 + 45) bytes is about 7 KB in the
+ * NEXT (about 50 commands), so the list must be large enough for that. 128 x (4 + 4 + 45) bytes is about 7 KB in the
  * screen's BSS. */
 #define LIST_MAX 128u
 
@@ -36,7 +36,7 @@ struct draw_cmd {
  * It is the well's source of truth, redrawn only when the well changes (a piece locks, a row clears), and one
  * 160x320 copy per frame blits it to the back. The well is 10 columns x 20 rows, 16 pixels a cell. */
 #define WELL_W 160u
-#define WELL_H 320u
+#define WELL_H 336u      /* the 20 visible rows and the hidden one just above */
 
 /* The pieces' preview pictures, for HOLD and NEXT: each piece centred on the panel's colour in a 64x32 slot, made
  * once from the sheet's cells, so showing one is one copy. */
