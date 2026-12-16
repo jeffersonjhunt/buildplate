@@ -9,8 +9,6 @@ import wave
 from pathlib import Path
 
 import numpy as np
-from pyresidfp import SoundInterfaceDevice
-from pyresidfp._pyresidfp import ChipModel
 
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "audio")
 CLOCK = 1_022_727
@@ -235,6 +233,8 @@ def play(song):
 
 
 def render(frames, path):
+    from pyresidfp import SoundInterfaceDevice      # only a render needs the chips
+    from pyresidfp._pyresidfp import ChipModel
     chips = [SoundInterfaceDevice(model=ChipModel.MOS8580, clock_frequency=CLOCK, sampling_frequency=RATE) for _ in range(2)]
     for c in chips:
         c._sid.clock(CLOCK // 5)
