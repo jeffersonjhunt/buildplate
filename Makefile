@@ -9,7 +9,8 @@
 #   make sidtest    the songs, every frame, on a 6502 here (make test plays parts of them on the card)
 #   make clean
 #
-# Every target but staxtest and clean draws the assets first, which needs tools/requirements.txt (Pillow).
+# Every target but staxtest, sidtest and clean draws the assets first; they and the songs need tools/requirements.txt
+# (Pillow and NumPy; pyresidfp only for rendering the songs).
 
 OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and README.txt; docs/BUILD.md)
 

@@ -26,8 +26,8 @@ import stax_album  # noqa: E402
 ROOT = HERE.parent
 OUT = ROOT / "build" / "sid"
 LOAD = 0x1000
-# The last address the streams may reach: the I/O at $D000 is above them.
-TOP = 0xCFFF
+# The last address a tune may reach: above it a C64, and a player that is true to one, has its BASIC ROM.
+TOP = 0x9FFF
 
 # The register groups: the first register from $D400, and how many. A voice is one; a chip's filter and volume another.
 GROUPS = [(chip + 7 * v, 7) for chip in (0, 0x20) for v in range(3)] + [(chip + 0x15, 4) for chip in (0, 0x20)]

@@ -274,7 +274,7 @@ static int test(const char *stem)
     play = file[12] << 8 | file[13];
     load = file[0x7C] | file[0x7D] << 8;
     n -= 0x7E;
-    if (load + n > 0xD000) { printf("%s: reaches the I/O at $D000\n", name); return 0; }
+    if (load + n > 0xA000) { printf("%s: reaches $A000, where a C64 has its BASIC\n", name); return 0; }
     for (i = 0; i < 65536; i++) mem[i] = 0xEA;          /* nothing it may count on */
     memcpy(mem + load, file + 0x7E, (size_t)n);
     own_lo = load;
@@ -290,8 +290,8 @@ static int test(const char *stem)
     memset(want_regs, 0, sizeof want_regs);
     for (i = 0; i < 0x40; i++)
         if ((i & 0x1F) < 25 && regs[i]) { printf("%s: init leaves register %02X at %02X\n", name, i, regs[i]); return 0; }
-    i = (timer_hi << 8 | timer_lo) + 1;
-    if (timer_lo < 0 || timer_hi < 0 || (1022727 + i / 2) / i != 60) {
+    i = (timer_hi << 8 | timer_lo) + 1;                 /* 1,022,727 Hz / 60 is 17,045.45 */
+    if (timer_lo < 0 || timer_hi < 0 || i < 17045 || i > 17046) {
         printf("%s: the timer is not set for 60 calls a second\n", name);
         return 0;
     }
