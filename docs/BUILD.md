@@ -26,11 +26,24 @@ The Makefile takes `OO2SDK`, the folder holding `bin/` and `README.txt`. Set it 
 ```
 export OO2SDK=~/oo2-sdk/oo2-sdk-0.1.0-linux-arm64
 make            # build/STAX.816, its map and labels
-make card       # build/stax.img, the OODOS card with STAX on it
+make app        # build/STAX.APP: the bundle, the game as it ships
+make card       # build/STAX.img: the test card, OODOS and a volume, STAX:, with the bundle on it
 make run        # boot that card in the emulator
 make test       # headless: test/stax.test (+ the engine's, from B3)
 make clean
 ```
+
+## Installing the game
+
+`build/STAX.APP` is the whole game. On an OO-2 with it on a mounted volume, copy it to a folder, or to
+`SYSTEM:/System/Commands` to run `STAX` from anywhere (OODOS 2.9's `COPY` copies a folder whole; 2.4's does not):
+
+```
+COPY STAX:/STAX.APP SYSTEM:/System/Commands
+```
+
+It is about 13 MB, so `SYSTEM:` must have the room: the SDK's card's has not. Started by a path from some other folder
+(`GAMES:/STAX`), the game can't find its files, for OODOS does not tell a program where it is: `CD` there first.
 
 `make OO2SDK=/path/to/...` overrides per invocation. `OO2SDK` is not committed; it is the machine's SDK path.
 

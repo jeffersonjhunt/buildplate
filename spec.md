@@ -60,11 +60,11 @@ OODOS doesn't offer, stop and ask the owner rather than reaching for the hardwar
 | `STAX.SPR` | `tools/mkuisheet.py` | the sixteen 16×16 4-bit sprite images (eight used), each on a 256-byte boundary, for an I4 image surface |
 | `STAX.FNT` | `tools/mkuisheet.py` | the game's face as a 256-character 8×16 font, 4,096 bytes, for `VOP_TEXT` |
 | `src/sheet.h` | `tools/mkuisheet.py` | the sheet's coordinates and the sprite images' offsets |
-| `TITLE.SCR`, `CARD01.SCR` … `CARD10.SCR`, `BG01.SCR` … `BG10.SCR` | `tools/mkscreens.py` | raw 640×480 RGB444 screens (614,400 bytes): the title's, each job's at full brightness for its job card, and at play brightness |
+| `TITLE.SCR`, `CARD01.SCR` … `CARD10.SCR`, `BG01.SCR` … `BG10.SCR` | `tools/mkscreens.py` | raw 640×480 RGB444 screens (614,400 bytes): the title's with its plate, each job's at full brightness with the job card's band, and at play brightness |
 | `JOB01.SID` … `JOB10.SID` | `tools/mksid.py` + `player/` | two-SID PSID tunes, one per job |
 | `STAX.SFX` | `tools/mkbank.py` | the sound bank: the sixteen samples and the effect table, with a small index |
 | `HISCORE.DAT`, `SETTINGS.DAT` | the game | in the bundle; absent means defaults |
-| `build/stax.img` | `oo2-mkcard` | the SDK's OODOS card with `STAX.APP` in `SYSTEM:/System/Commands` |
+| `build/STAX.img` | `mkfs.oofs`, `oofs`, `oo2-mkcard` | the test card: the SDK's OODOS card and a 32 MB volume, `STAX:`, holding `STAX.APP` and the test programs. `SYSTEM:` (2 MB) is too small for the bundle |
 
 ## Game rules
 
@@ -479,8 +479,8 @@ Each job has its own backdrop and song; overtime keeps job 10's.
 - **The job card shows the backdrop at full brightness;** play shows it dimmed to 75%. The card's commands can't
   dim a picture, so each job has both files.
 - **Job change:** the last line of a job clears; gravity stops. `vid_fload` the new `CARDnn.SCR` into the backdrop
-  surface (the old picture stays up meanwhile), `VOP_COPY` it whole to the back screen, draw the job card's band on
-  it and flip. Start the new song. While the card shows, `vid_fload` the job's `BGnn.SCR` into the backdrop surface,
+  surface (the old picture stays up meanwhile), `VOP_COPY` it whole to the back screen (the band is in the
+  picture) and flip. Start the new song. While the card shows, `vid_fload` the job's `BGnn.SCR` into the backdrop surface,
   then draw the play screen (the dimmed backdrop, panels, well, HUD, previews) on the other screen. The card stays
   up its 120 frames, or until a key once the play screen is ready; then flip to it and copy it back over the card's
   screen, so both are the play screen again. Then the countdown. Measure both loads in B7.
@@ -548,7 +548,7 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
 
 - **The bundle's folder.** `STAX.APP` holds the program and its data. At startup the game finds it as EDIT finds
   its own: `STAX.APP` in the current folder if there is one, otherwise `SYSTEM:/System/Commands/STAX.APP`; every data
-  file is opened by its path there.
+  file is opened by its path there. Installing the game is copying the bundle: nothing is kept outside it.
 - Screens, the sheet, the font and the sprite images by `vid_fload`; tunes and the sound bank by `snd_fload`; each
   file opened with `fs_open` and closed after its load.
 - Missing or bad `STAX.UI`, `STAX.FNT`, `STAX.SPR` or `TITLE.SCR`: give the display back, print one line on the
