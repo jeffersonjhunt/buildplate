@@ -230,8 +230,8 @@ src/
   stax.h                 constants, the state, the sheet's coordinates (sheet.h)
   platform/frame.c       the frame clock: vid_vsync, tm_ms, catch-up
   platform/input.c       in_read: keys and gamepad 0 -> held mask, sound events passed on, DAS/ARR
-  platform/sound.c       snd_open, the tunes and the sound bank by snd_fload, effects, the mix
-  platform/files.c       the bundle's folder, HISCORE/SETTINGS
+  sound.c                snd_open, the tunes and the sound bank by snd_fload, effects, the mix
+  files.c                the bundle's folder, HISCORE/SETTINGS
   engine/pieces.c        shape tables
   engine/srs.c           kick tables + rotate
   engine/rng.c           xorshift16 + 7-bag
@@ -489,21 +489,28 @@ Each job has its own backdrop and song; overtime keeps job 10's.
 
 ### Songs
 
-- `JOB01.SID` … `JOB10.SID`: two-SID PSID tunes (SID B at `$D420`), NTSC, a play call each 1/60 s. The song data
+- `JOB01.SID` … `JOB10.SID`: two-SID PSID tunes (SID B at `$D420`), NTSC, a play call each 1/60 s (timed by the CIA: the frame interrupt comes 59.8 times a second). The song data
   is `tools/stax_album.py`, played by `tools/sidtrack.py`, a two-SID tracker whose `play(song)` returns every frame's
   register writes; the renders in [audio/songs/](audio/songs/) are those writes through two reSIDfp 8580s. The card's
   6510 sees SID B at `$D420` when the header names it, as it does here.
-- Unit B8 writes the real thing: `tools/mksid.py` turns a song into a compact data block, and `player/` a 6502 play
-  routine (6510 code, assembled with the SDK's ca65 for the 6502) for the sound card's own 6510 that turns the block back into the same register writes. The test: run each PSID's
-  play routine for its whole length (a 6502 simulator with a SID register trap, `tools/`'s own, or the card's
-  `SOP_SIDREGS` read back in the emulator) and compare each frame's resulting SID registers with `sidtrack.play()`'s. They must match frame for frame.
-- The tracker's techniques, all of which the play routine must reproduce: hard restart; hard sync and ring
+- **Native files** (the owner, 2026-12-16): music is handed to the sound card in its own format, and the card plays it.
+  The game decodes nothing. Ours are standard `.sid` files, which any SID player can play.
+- `tools/mksid.py` makes them: the register writes of `sidtrack.play()`, packed, after a play routine in 6502
+  (`player/player.s`, the SDK's ca65) that writes them again. Each voice, and each chip's filter and volume, is a
+  stream of frames; frames written out before are copied from there. The play routine's head gives the format.
+- **The loop** (the owner, 2026-12-16): at its end a song goes on from the end of its intro, without a gap. The intro
+  is heard once, when the job starts.
+- **The tests:** `make sidtest` runs each tune's own code on a 6502 for the whole song and its loop, and compares every
+  frame's registers with the tracker's, and the order of the control and envelope writes within a frame (a gate that
+  goes off and on in one frame strikes a note, and the last values alone don't show it). `test/sid.test` compares them
+  at some moments on the card itself.
+- The tracker's techniques, all of which the tunes have: hard restart; hard sync and ring
   modulation against a silent partner voice; a per-note resonant filter envelope with slides and accents (acid); a
   filter "vocoder" (band-pass cutoff stepped a note); per-section filter ramps and LFOs; volume pumping on the beat;
   chord arpeggios at 1 or 2 frames a tone, or a tone a 16th; vibrato; pulse-width modulation; swing; echo voices;
   and drum kits as per-frame waveform and pitch recipes.
-- The play routine runs on the card's 6510 at a C64's speed (NTSC, about 1.02 MHz): about 17,000 cycles a frame.
-  Precompute what can be (frequency tables, LFO tables, envelope tables) in `mksid.py`, and measure the worst frame.
+- The play routine runs on the card's 6510 at a C64's speed (NTSC, about 1.02 MHz): 17,045 cycles a frame. The songs'
+  longest call takes about 2,100.
 - **The chips' model:** the card sets the SIDs' model for each tune from the `.sid` header (the flags word's SID
   model bits, for both chips). `mksid.py` marks every tune as written for the 8580, the chip the renders use.
 
@@ -517,9 +524,10 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
 
 - **Music:** for each job, open `JOBnn.SID` and `snd_fload` it with `SOP_TUNE_LOAD`: the card checks the header and
   returns the tune's handle (its songs and clock in the result). Play with `snd_cmd(SOP_TUNE_PLAY)`: the tune, song
-  0, its own clock, length 0 (until stopped). A two-SID tune takes both SIDs. Load all ten at startup if the store
-  has room (`snd_info` says what is free; the ten are small), else each at its job change, freeing the last.
-- **Pause and resume:** `SOP_TUNE_PAUSE`, `SOP_TUNE_RESUME`. `SOP_TUNE_STOP` on game over.
+  0, its own clock, length 0 (until stopped). A two-SID tune takes both SIDs. All ten are loaded at startup (about
+  140 KB). A job's song starts when its card comes up; overtime keeps the tenth's.
+- **Pause and resume:** `SOP_TUNE_PAUSE`, and `SOP_TUNE_RESUME` when play goes on, after the countdown.
+  `SOP_TUNE_STOP` on game over and at the title.
 - **Volumes:** the settings' MUSIC VOL sets `SOP_MIX` for source 0 (tunes), 0–10 mapped onto 0–255; effects keep
   source 2 at 255. Not `SOP_VOLUME`, the master, which would turn the effects down too. MUSIC OFF stops the tune;
   EFFECTS OFF plays none.

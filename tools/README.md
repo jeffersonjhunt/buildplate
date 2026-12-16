@@ -26,10 +26,11 @@ The build runs these itself:
 | --- | --- |
 | `mkuisheet.py` | the UI sheet, the font, the sprite images, and the headers that go with them |
 | `mkscreens.py` | the `.SCR` screens: the title, the ten job cards, the ten backdrops behind play |
+| `mksid.py` | `JOB01.SID` to `JOB10.SID`, from `stax_album.py`, with the play routine in `player/`; and what their tests compare them with |
 | `gentables.py` | `engine/gravity.h`, the jobs' speeds (run by hand; the header is committed) |
 | `jobplan.c` | `make jobplan`: the keys in `test/job.test` that clear job 1's ten lines |
 
-To come, per [../PLAN.md](../PLAN.md): `mksid.py` (B8, the PSID tunes) and `mkbank.py` (B9, `STAX.SFX`).
+To come, per [../PLAN.md](../PLAN.md): `mkbank.py` (B9, `STAX.SFX`).
 
-`sidtrack.play()` is the golden reference for the music: the 6502 play routine must produce the same SID
-registers, frame for frame.
+`sidtrack.play()` is the golden reference for the music: the `.sid` files must produce the same SID registers, frame
+for frame (`make sidtest`). Only a render needs `pyresidfp`; the build does not.
