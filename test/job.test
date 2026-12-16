@@ -631,8 +631,13 @@ pixel 253 381 FFF
 pixel 253 413 93D
 pixel 430 440 222
 
+# They are gone, and the stack fallen, before the card: its load stops the screen as it is.
+sleep 200
+pixel 253 397 1BC
+pixel 430 440 222
+
 # The card: the gas giant at full brightness, and the band with the job's number.
-sleep 1400
+sleep 1200
 pixel 130 90 667
 pixel 400 200 C74
 pixel 422 300 D74
