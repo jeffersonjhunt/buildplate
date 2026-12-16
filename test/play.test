@@ -6,16 +6,16 @@
 # colour. A letter is two glyphs, 16 pixels wide. `sleep` is machine time, and a key is held a few frames.
 
 fail stax: error
-wait SYSTEM:/>
+wait STAX:/>
 usb STAX-S\r
 wait stax: ready
-sleep 300
+sleep 1200
 
 # Start; skip the job card. In the countdown the piece stands still at its spawn.
 key down space
 sleep 50
 key up space
-sleep 400
+sleep 1800
 key down x
 sleep 50
 key up x
@@ -110,13 +110,13 @@ pixel 285 397 211
 pixel 253 109 211
 pixel 253 93 111
 
-# The HUD: OUTPUT ends in a 2 (00000212), LAYERS in a 1 (001). The callout's panel comes, and goes.
+# The HUD: OUTPUT ends in a 2 (00000212), LAYERS in a 1 (001). The callout's panel comes, and goes: the picture is there again.
 pixel 163 241 EDD
 pixel 83 346 111
 pixel 87 346 EDD
 pixel 100 390 443
 sleep 1500
-pixel 100 390 111
+pixel 100 390 222
 
 # Pause hides the stack, HOLD and NEXT behind an empty well. A resume's countdown still does: a pause is no free look.
 # They are back when play starts.
@@ -200,13 +200,14 @@ pixel 300 300 111
 key down r
 sleep 50
 key up r
+sleep 1000
 sleep 300
 pixel 300 60 FFE
 pixel 210 120 FA0
 key down space
 sleep 50
 key up space
-sleep 400
+sleep 1800
 key down enter
 sleep 50
 key up enter
@@ -288,13 +289,14 @@ sleep 120
 key down r
 sleep 50
 key up r
+sleep 1000
 sleep 120
 sleep 200
 key down space
 sleep 50
 key up space
 sleep 120
-sleep 300
+sleep 1800
 key down enter
 sleep 50
 key up enter
@@ -384,17 +386,18 @@ sleep 25
 pixel 100 390 443
 sleep 2500
 pixel 218 200 F42
-pixel 100 390 111
+pixel 100 390 222
 key down r
 sleep 50
 key up r
+sleep 1000
 sleep 120
 sleep 200
 key down space
 sleep 50
 key up space
 sleep 120
-sleep 300
+sleep 1800
 key down enter
 sleep 50
 key up enter
@@ -415,4 +418,4 @@ key down q
 sleep 50
 key up q
 wait stax: ended
-wait SYSTEM:/>
+wait STAX:/>

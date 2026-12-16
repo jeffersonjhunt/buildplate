@@ -1,0 +1,670 @@
+# The change to a new job, in STAX-S, the game with a fixed seed: ten lines cleared by key presses, then job 2's card
+# over its own picture, then play over that picture dimmed, the stack as it was.
+#
+# Colours are the masters' in art/backdrops/ (job 1 the moonbase, job 2 the gas giant), at 75% behind play.
+
+fail stax: error
+wait STAX:/>
+usb STAX-S\r
+wait stax: ready
+sleep 1200
+key down space
+sleep 50
+key up space
+sleep 1800
+key down x
+sleep 50
+key up x
+sleep 4000
+
+# Job 1's picture behind play.
+pixel 422 200 000
+pixel 430 440 222
+
+# The ten lines: 35 pieces, 11 lines. Made by tools/jobplan.c (make jobplan); do not edit between the marks.
+# <plan>
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down right
+sleep 40
+key up right
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+key down x
+sleep 40
+key up x
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down left
+sleep 40
+key up left
+sleep 40
+key down space
+sleep 40
+key up space
+sleep 40
+# </plan>
+
+# The last two rows flash; the HUD already says job 2, still over job 1's picture.
+pixel 253 397 FFF
+pixel 253 381 FFF
+pixel 253 413 93D
+pixel 430 440 222
+
+# The card: the gas giant at full brightness, and the band with the job's number.
+sleep 1400
+pixel 130 90 667
+pixel 400 200 C74
+pixel 422 300 D74
+pixel 300 450 113
+pixel 300 340 C50
+pixel 60 380 C50
+pixel 90 380 111
+
+# The countdown and play: the same picture dimmed, the two rows gone from the stack, JOB 02.
+sleep 3000
+pixel 422 200 953
+pixel 422 300 953
+pixel 210 300 533
+pixel 430 440 310
+pixel 253 413 93D
+pixel 253 397 1BC
+pixel 397 413 211
+pixel 67 297 FA0
+
+# The game goes on: a piece drops and locks. Then out.
+sleep 3000
+key down space
+sleep 50
+key up space
+sleep 200
+pixel 301 333 B40
+key down esc
+sleep 50
+key up esc
+sleep 200
+key down q
+sleep 50
+key up q
+wait stax: ended
+wait STAX:/>

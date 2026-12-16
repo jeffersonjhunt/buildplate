@@ -1,41 +1,48 @@
-# STAX, unit B6: the play screen. Boots the title, starts a game (job card, countdown, playing), and
-# checks the play screen's pixels: the chrome (header, well, panels, footer), pause (the well blanked),
-# resume, and quit. Then runs the -T replay and checks its golden.
+# STAX, the bundle run by its name, as a player does: the title, a game and its screens. Boots the title, starts a game (job card, countdown, playing), and
+# checks the play screen's pixels: the chrome (header, well, panels, footer) over the job's picture, pause (the well
+# blanked), resume, and quit. Then a bundle without the jobs' pictures, and the -T replay and its golden.
 #
 # Timing: oo2-test's `sleep N` is N ms of machine time; `pixel` reads the last finished frame, so a screen
 # change is visible only after the next vertical blank (~34 ms). `sleep 100` after any screen change.
 #
 # Pixel colours (RGB444, three hex digits $RGB, the high nibble of each channel):
 #   C_PANEL 111, C_WELL 211, C_GRIDL 322, C_LINE 443, C_LABEL 998, C_TEXT EDD, C_ACCENT C50
+# A picture's are its master's, in art/backdrops/, at 75% behind play. Loading one takes about 0.75 s.
 
 fail stax: error
-wait SYSTEM:/>
+wait STAX:/>
 usb STAX\r
 wait stax: ready
 
-# Title: a plain backdrop (C_PANEL) with the plate and "PRESS SPACE TO START".
-sleep 100
-pixel 16 16 111
-pixel 16 300 111
+# Title: the grid horizon's sky, its horizon and its sun; the plate's STAX, and the menu's panel.
+sleep 1200
+pixel 16 16 000
+pixel 16 300 830
+pixel 320 250 F80
+pixel 210 120 FA0
+pixel 200 330 111
 
-# Start a game: Right from the title goes to the job card (a band at y 340-431 in C_WELL). The transition takes
-# two flips (the engine's first draw, then the job card's own), so settle a full ~400 ms: the job card's band is
-# only on the visible frame from the second flip. The job card runs 120 frames, so this is well inside it.
+# Start a game: Right from the title goes to the job card: the moonbase with the band over it (y 340-431), the
+# job's number in it. The card stands 120 frames, so these are well inside it.
 key down right
 sleep 150
 key up right
-sleep 400
-pixel 16 380 211
-pixel 16 340 443
-pixel 620 380 211
+sleep 1200
+pixel 16 380 111
+pixel 16 340 C50
+pixel 620 380 111
+pixel 60 380 C50
+pixel 430 440 333
+pixel 620 150 000
 
-# Skip the job card (any key) to the countdown; the chrome is over the well's playfield. The skip's key has to be
-# polled, and the countdown's first draw has to flip, so settle ~500 ms before the well is on the visible frame.
+# Skip the job card (any key) to the countdown: the play screen over the same picture, dimmed. A key pressed while
+# that loads counts after it.
 key down x
 sleep 150
 key up x
-sleep 500
+sleep 1200
 pixel 248 104 211
+pixel 430 440 222
 
 # Wait for the countdown (180 frames) to finish and the game to start playing.
 sleep 4000
@@ -44,7 +51,8 @@ pixel 16 31 443
 pixel 248 104 211
 pixel 100 120 111
 pixel 100 250 111
-pixel 620 150 111
+pixel 620 150 000
+pixel 430 440 222
 pixel 16 464 111
 pixel 16 448 443
 
@@ -73,11 +81,41 @@ key down q
 sleep 150
 key up q
 wait stax: ended
-wait SYSTEM:/>
+wait STAX:/>
+
+# A bundle in another folder, without the jobs' pictures: the card is plain with the job's number, play is on a plain
+# backdrop, and the game goes on.
+usb CD BARE\r
+wait STAX:/BARE>
+usb STAX\r
+wait stax: ready
+sleep 1200
+pixel 320 250 F80
+key down space
+sleep 50
+key up space
+sleep 500
+pixel 430 440 111
+pixel 59 379 FA0
+sleep 5500
+pixel 430 440 111
+pixel 248 104 211
+pixel 100 390 111
+key down esc
+sleep 50
+key up esc
+sleep 100
+key down q
+sleep 50
+key up q
+wait stax: ended
+wait STAX:/BARE>
+usb CD STAX:/\r
+wait STAX:/>
 
 # The -T replay: a deterministic run whose final score and board sum are the golden. STAX-T is built with
 # -DSTAX_T so its main always runs the replay (the emulator's usb does not pass a command line to proc_args,
 # so the -T is selected by the binary, not an argument).
 usb STAX-T\r
 wait stax: -T score 212 sum 96
-wait SYSTEM:/>
+wait STAX:/>

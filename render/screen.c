@@ -1,7 +1,7 @@
 /* screen.c: the video foundation — surfaces, the double buffer, the frame's draw list, the flip, and the
  * full-resolution sprite entries.
  *
- * Surfaces: Screen A and B (640x480 RGB444), the UI sheet (640xSHEET_H RGB444), the font (256x16 I8), and the
+ * Surfaces: Screen A and B and the backdrop (640x480 RGB444), the UI sheet (640xSHEET_H RGB444), the font (256x16 I8), and the
  * sprite images (I4, 4096 bytes: sixteen 16x16 4-bit images on 256-byte boundaries). Loaded by vid_fload.
  * Layer 0 is VLT_DIRECT640, reading the front surface; the back is the other. Every draw command is sent to
  * the back and kept in the frame's list; the flip names the back, waits for the blank, and replays the list
@@ -17,12 +17,46 @@
 #include "sprpal.h"
 
 
-static void fatal(const char *what)
+void screen_fatal(const char *what, const char *name)
 {
+    vid_close();
     con_eputs("stax: ");
     con_eputs(what);
+    con_eputs(name);
     con_eputs("\n");
     os_exit(1);
+}
+
+static void fatal(const char *what)
+{
+    screen_fatal(what, "");
+}
+
+/* The bundle's folder, with its '/': where every data file is. The shell finds STAX in the current folder, then in
+ * SYSTEM:/System/Commands, and OODOS does not tell a program where it was found, so the game looks in the same
+ * places (as EDIT does). */
+static const char *bundle;
+
+static unsigned open_asset(const char *name, unsigned *fh)
+{
+    static char path[64];
+    strcpy(path, bundle);
+    strcat(path, name);
+    return fs_open(path, FSO_READ, fh);
+}
+
+static void find_bundle(void)
+{
+    static const char *const places[2] = { "STAX.APP/", "SYSTEM:/System/Commands/STAX.APP/" };
+    unsigned i, fh;
+    for (i = 0; i < 2; i++) {
+        bundle = places[i];
+        if (open_asset("STAX.UI", &fh) == 0) {
+            fs_close(fh);
+            return;
+        }
+    }
+    fatal("no STAX.APP in this folder or in SYSTEM:/System/Commands");
 }
 
 /* The surface the layer shows, and the one drawn to. */
@@ -36,16 +70,28 @@ unsigned screen_back_surf(const struct screen *s)
     return s->front ? s->scr_a : s->scr_b;
 }
 
-static unsigned load_file(unsigned surf, const char *path)
+static unsigned load_into(unsigned surf, const char *name)
 {
     unsigned e, fh;
     unsigned long n;
 
-    e = fs_open(path, FSO_READ, &fh);
-    if (e) { fatal("no asset"); return e; }
+    e = open_asset(name, &fh);
+    if (e) return e;
     e = vid_fload(surf, fh, 0, 0, &n);
     fs_close(fh);
-    if (e) fatal("asset load");
+    return e;
+}
+
+/* A file the game can't do without. */
+static void need(unsigned surf, const char *name)
+{
+    if (load_into(surf, name)) screen_fatal("can't load ", name);
+}
+
+unsigned screen_load(struct screen *s, const char *name)
+{
+    unsigned e = load_into(s->drop, name);
+    if (e) (void)screen_fill_raw(s->drop, 0, 0, 640, 480, 0x111u);
     return e;
 }
 
@@ -64,6 +110,7 @@ unsigned screen_init(struct screen *s)
     e = vid_info(&vi);
     if (e) return e;
 
+    find_bundle();
     s->front = 0;
     s->list_len = 0;
 
@@ -110,12 +157,15 @@ unsigned screen_init(struct screen *s)
     if (e) fatal("no room for the previews");
     memset(s->spr, 0, sizeof s->spr);
 
-    e = load_file(s->sheet, "SYSTEM:STAX.UI");
-    if (e) return e;
-    e = load_file(s->font, "SYSTEM:STAX.FNT");
-    if (e) return e;
-    e = load_file(s->sprimg, "SYSTEM:STAX.SPR");
-    if (e) return e;
+    vs.len = sizeof vs;
+    vs.width = 640; vs.height = 480;
+    vs.format = VFMT_RGB444; vs.flags = VSF_CLEAR;
+    e = vid_alloc(&vs, &s->drop);
+    if (e) fatal("no room for the backdrop");
+
+    need(s->sheet, "STAX.UI");
+    need(s->font, "STAX.FNT");
+    need(s->sprimg, "STAX.SPR");
 
     /* The program's palette: the seven pieces' 16-colour blocks, one block per piece, transparent leading. */
     for (i = 0; i < 256; i++)
@@ -167,7 +217,7 @@ static unsigned send_back(struct screen *s, unsigned op, unsigned char *a, unsig
     unsigned back = screen_back_surf(s);
     if (op == VOP_FILL || op == VOP_TEXT) {
         *(unsigned *)(a + 0) = back;
-    } else if (op == VOP_COPY) {
+    } else if (op == VOP_COPY || op == VOP_BLIT) {
         *(unsigned *)(a + 6) = back;
     }
     return vid_draw(op, a, arglen);
@@ -234,7 +284,7 @@ static unsigned replay(struct screen *s, unsigned surf)
         memcpy(a, c->args, c->arglen);
         if (c->op == VOP_FILL || c->op == VOP_TEXT) {
             *(unsigned *)(a + 0) = surf;
-        } else if (c->op == VOP_COPY) {
+        } else if (c->op == VOP_COPY || c->op == VOP_BLIT) {
             *(unsigned *)(a + 6) = surf;
         }
         e = vid_draw(c->op, a, c->arglen);

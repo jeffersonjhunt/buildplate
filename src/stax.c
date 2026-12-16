@@ -85,6 +85,7 @@ static int state;                   /* ST_ */
 static int entered;                 /* the state's first frame has been drawn */
 static int replay;                  /* 1 when running -T */
 static int frames_left;             /* the job card's and the countdown's */
+static int job_change;              /* a new job: its card comes when the clear's flash is over */
 static int resuming;                /* the countdown is a resume's, not a new game's */
 static int callout_left;            /* frames left on the callout, 0 when none shows */
 static int over_rows;               /* game over: the rows greyed so far */
@@ -157,31 +158,6 @@ static unsigned short new_seed(void)
 
 /* ---- Title ---- */
 
-static unsigned title_copy(unsigned sx, unsigned sy, unsigned dx, unsigned dy, unsigned w, unsigned h)
-{
-    unsigned char a[16];
-    *(unsigned *)(a + 0) = scr.sheet;
-    *(unsigned *)(a + 2) = sx;
-    *(unsigned *)(a + 4) = sy;
-    *(unsigned *)(a + 6) = 0;
-    *(unsigned *)(a + 8) = dx;
-    *(unsigned *)(a + 10) = dy;
-    *(unsigned *)(a + 12) = w;
-    *(unsigned *)(a + 14) = h;
-    return screen_draw(&scr, VOP_COPY, a, 16);
-}
-
-/* The title plate on a plain backdrop, where the mockup has it (its picture is B7's, its menu B10's). */
-static void title_draw(void)
-{
-    (void)draw_fill(&scr, 0, 0, 640, 480, C_PANEL);
-    (void)title_copy(PLATE48_X, PLATE48_Y, 296, 30, PLATE48_W, PLATE48_H);
-    (void)title_copy(TITLE_ONEOFF_X, TITLE_ONEOFF_Y, 236, 88, TITLE_ONEOFF_W, TITLE_ONEOFF_H);
-    (void)title_copy(TITLE_STAX_X, TITLE_STAX_Y, 192, 116, TITLE_STAX_W, TITLE_STAX_H);
-    (void)screen_text(&scr, 160, 334, C_LABEL, "PRESS SPACE TO START");
-    (void)screen_text(&scr, 272, 457, C_LABEL, "Q QUIT");
-}
-
 static void frame_title(void)
 {
     uint32_t pressed = read_keys();
@@ -189,39 +165,74 @@ static void frame_title(void)
     if (!entered) {
         entered = 1;
         draw_sprites_hide(&scr);
-        title_draw();
+        if (screen_load(&scr, "TITLE.SCR")) {
+            in_close();
+            screen_fatal("can't load ", "TITLE.SCR");
+        }
+        (void)draw_title(&scr);
     }
     if (pressed & ACT_QUIT) quit();
     if (pressed & (ACT_HARD | ACT_RIGHT)) {
         game_init(&g, 1, new_seed());
         resuming = 0;
+        job_change = 0;
         enter(ST_JOBCARD);
     }
 }
 
-/* ---- Job card: a band with the job's number, 120 frames, any key skips ---- */
+/* ---- Job card: the job's picture at full brightness with its band, for 120 frames or until a key. It stands at a
+ * game's start and at each new job to the 10th. While it shows, the dimmed picture play has behind it is loaded; a
+ * load stops the loop (about 45 frames), so the card's time is the clock's, and a key pressed meanwhile counts after
+ * it ---- */
+
+#define CARD_MS 2000uL
+
+/* "CARD05.SCR" from "CARD" and 5. */
+static const char *job_file(const char *what, unsigned job)
+{
+    static char name[16];
+    char nn[3];
+    nn[0] = (char)('0' + job / 10);
+    nn[1] = (char)('0' + job % 10);
+    nn[2] = 0;
+    strcpy(name, what);
+    strcat(name, nn);
+    strcat(name, ".SCR");
+    return name;
+}
 
 static void frame_jobcard(void)
 {
+    static int loaded;
+    static unsigned long since;
     uint32_t pressed = read_keys();
+    unsigned job = g.job > 10 ? 10 : g.job;
 
     if (!entered) {
-        char b[7];
         entered = 1;
-        frames_left = 120;
-        strcpy(b, "JOB 00");
-        b[4] = (char)('0' + g.job / 10 % 10);
-        b[5] = (char)('0' + g.job % 10);
-        (void)draw_fill(&scr, 0, 0, 640, 480, C_PANEL);
-        (void)draw_fill(&scr, 0, 340, 640, 92, C_WELL);
-        (void)draw_fill(&scr, 0, 340, 640, 1, C_LINE);
-        (void)draw_fill(&scr, 0, 431, 640, 1, C_LINE);
-        (void)screen_text(&scr, 40, 366, C_VALUE, b);
-        (void)screen_text(&scr, 40, 392, C_TEXT, "READY");
-        (void)screen_text(&scr, 360, 392, C_LABEL, "ANY KEY TO SKIP");
+        loaded = 0;
+        draw_sprites_hide(&scr);
+        if (screen_load(&scr, job_file("CARD", job)) == 0) {
+            (void)draw_backdrop(&scr, 0, 0, 640, 480);
+        } else {
+            /* No picture: a plain card that says which job it is. */
+            char b[7];
+            strcpy(b, "JOB 00");
+            b[4] = (char)('0' + job / 10);
+            b[5] = (char)('0' + job % 10);
+            (void)draw_backdrop(&scr, 0, 0, 640, 480);
+            (void)screen_text(&scr, 40, 374, C_VALUE, b);
+        }
         return;
     }
-    if (pressed || --frames_left <= 0) enter(ST_COUNTDOWN);
+    if (!loaded) {
+        /* The card is up. (A key pressed before it was is not for it.) */
+        loaded = 1;
+        since = tm_ms();
+        (void)screen_load(&scr, job_file("BG", job));
+        return;
+    }
+    if (pressed || tm_ms() - since >= CARD_MS) enter(ST_COUNTDOWN);
 }
 
 /* The play screen as the game stands. */
@@ -325,13 +336,25 @@ static void frame_playing(void)
     callout_tick();
     well_tick(&scr);
 
+    /* A new job: the game stands still while the rows that made it flash and fall; then the card. */
+    if (job_change) {
+        (void)draw_well(&scr);
+        if (!well_flashing()) {
+            job_change = 0;
+            resuming = 0;
+            enter(ST_JOBCARD);
+        }
+        return;
+    }
+
     /* One step a frame, and one more for each whole frame real time is ahead by, up to MAX_EXTRA. The extra steps
      * see the keys held, not the presses, which count once. What is still owed after that is dropped. */
     clock_owed += (long)(now - clock_last) * 3;
     clock_last = now;
     events = step(held, pressed);
     clock_owed -= FRAME_THIRDS;
-    for (extra = 0; extra < MAX_EXTRA && clock_owed >= 2 * FRAME_THIRDS && g.state == 0; extra++) {
+    for (extra = 0; extra < MAX_EXTRA && clock_owed >= 2 * FRAME_THIRDS && g.state == 0 && !(events & EV_NEWJOB);
+         extra++) {
         events |= step(held, 0);
         clock_owed -= FRAME_THIRDS;
     }
@@ -347,6 +370,12 @@ static void frame_playing(void)
     if (g.state == 2) {
         draw_sprites_hide(&scr);
         enter(ST_OVER);
+        return;
+    }
+    /* The pictures and songs are ten; overtime keeps the tenth job's. */
+    if (events & EV_NEWJOB && g.job <= 10) {
+        job_change = 1;
+        draw_sprites_hide(&scr);
         return;
     }
     draw_sprites(&scr, &g, game_ghost_y(&g));
