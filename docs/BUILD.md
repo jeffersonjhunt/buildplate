@@ -33,6 +33,8 @@ make test       # headless: test/stax.test (+ the engine's, from B3)
 make clean
 ```
 
+`make OO2SDK=/path/to/...` overrides per invocation. `OO2SDK` is not committed; it is the machine's SDK path.
+
 ## Installing the game
 
 `build/STAX.APP` is the whole game. On an OO-2 with it on a mounted volume, copy it to a folder, or to
@@ -44,8 +46,6 @@ COPY STAX:/STAX.APP SYSTEM:/System/Commands
 
 It is about 13 MB, so `SYSTEM:` must have the room: the SDK's card's has not. Started by a path from some other folder
 (`GAMES:/STAX`), the game can't find its files, for OODOS does not tell a program where it is: `CD` there first.
-
-`make OO2SDK=/path/to/...` overrides per invocation. `OO2SDK` is not committed; it is the machine's SDK path.
 
 ## The OOCS reference repos (read-only)
 
