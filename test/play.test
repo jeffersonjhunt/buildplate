@@ -33,12 +33,18 @@ pixel 288 400 FA6
 pixel 320 384 FA6
 pixel 288 384 211
 
-# A letter: the O of OUTPUT, both halves and the gap in it; then the U beside it.
+# Letters, of OUTPUT: the O, both halves and the gap in it; the U beside it.
 pixel 51 213 998
 pixel 59 213 998
 pixel 55 213 111
 pixel 67 213 998
 pixel 75 213 998
+
+# The P, whose halves differ: a stem on the left, a bowl on the right with nothing under it.
+pixel 99 213 998
+pixel 107 213 998
+pixel 99 219 998
+pixel 107 219 111
 
 # NEXT: the J first, its nub up and to the left.
 pixel 501 109 35E
