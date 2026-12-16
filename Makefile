@@ -1,6 +1,6 @@
 # STAX's build, card, run and test, by the OO-2 SDK. After oocs's examples/starter.
 #
-#   make OO2SDK=~/oo2-sdk/oo2-sdk-0.1.0-linux-arm64   (or export OO2SDK once; docs/BUILD.md)
+#   make OO2SDK=~/oo2-sdk/oo2-sdk-0.2.0-linux-arm64   (or export OO2SDK once; docs/BUILD.md)
 #   make            build/STAX.816, its map and labels
 #   make app        build/STAX.APP: the bundle, the game as it ships
 #   make card       build/STAX.img: a test card, the SDK's OODOS card and a volume, STAX:, with the bundle on it

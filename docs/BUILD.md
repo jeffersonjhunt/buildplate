@@ -5,14 +5,14 @@ How to get a clean build and run the tests, on a fresh machine. The what is in [
 
 ## The OO-2 SDK
 
-- **Version:** 0.1.0, pinned in [../README.md](../README.md). Do not build anything from the OOCS repos' sources.
-- **Download** (linux-arm64): `https://assets.oneoffendeavors.com/oo-2/sdk/0.1.0/oo2-sdk-0.1.0-linux-arm64.tar.gz`.
+- **Version:** 0.2.0 (OODOS 2.9), pinned in [../README.md](../README.md). Do not build anything from the OOCS repos' sources.
+- **Download** (linux-arm64): `https://assets.oneoffendeavors.com/oo-2/sdk/0.2.0/oo2-sdk-0.2.0-linux-arm64.tar.gz`.
 - **Install** to `~/oo2-sdk/` (a sibling of `workspace/`, outside the repo so the repo never carries the toolchain):
   ```
   mkdir -p ~/oo2-sdk
-  curl -sSL https://assets.oneoffendeavors.com/oo-2/sdk/0.1.0/oo2-sdk-0.1.0-linux-arm64.tar.gz \
+  curl -sSL https://assets.oneoffendeavors.com/oo-2/sdk/0.2.0/oo2-sdk-0.2.0-linux-arm64.tar.gz \
     | tar xz -C ~/oo2-sdk
-  # -> ~/oo2-sdk/oo2-sdk-0.1.0-linux-arm64/   (bin/, include/, lib/, cfg/, asminc/, README.txt)
+  # -> ~/oo2-sdk/oo2-sdk-0.2.0-linux-arm64/   (bin/, include/, lib/, cfg/, asminc/, README.txt)
   ```
 - The folder is self-contained: `bin/cl65`, `ca65`, `ar65`, `ld65`, `od65`, `oo2-mkcard`, `oo2-run`, `oo2-test`,
   `ooe-emulator`, `mkfs.oofs`, `oofs`; `include/os.h` + `oodos.h`; `lib/os.lib` + `oodos.lib`; `cfg/*.cfg`;
@@ -24,7 +24,7 @@ How to get a clean build and run the tests, on a fresh machine. The what is in [
 The Makefile takes `OO2SDK`, the folder holding `bin/` and `README.txt`. Set it once for the session:
 
 ```
-export OO2SDK=~/oo2-sdk/oo2-sdk-0.1.0-linux-arm64
+export OO2SDK=~/oo2-sdk/oo2-sdk-0.2.0-linux-arm64
 make            # build/STAX.816, its map and labels
 make app        # build/STAX.APP: the bundle, the game as it ships
 make card       # build/STAX.img: the test card, OODOS and a volume, STAX:, with the bundle on it

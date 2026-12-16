@@ -21,4 +21,4 @@ Esc or P pauses; Q quits, from the title, pause or game over. The rest of the ke
 | [tools/](tools/) | the scripts that made all of it |
 | [reference/](reference/) | the owner's answers and pointers into the OOCS repos |
 
-Builds with the **OO-2 SDK 0.1.0** (`make OO2SDK=/path/to/oo2-sdk-0.1.0-<platform>`), on OODOS 2.7's card.
+Builds with the **OO-2 SDK 0.2.0** (`make OO2SDK=/path/to/oo2-sdk-0.2.0-<platform>`), whose card is OODOS 2.9.

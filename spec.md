@@ -7,7 +7,7 @@ files only through OODOS's calls (`<os.h>`), never by touching hardware. The pla
 mechanics: a 7-bag, SRS rotation, hold, a ghost and lock delay. Ten jobs (levels) each have their own backdrop and
 their own song, faster every job, then an endless overtime.
 
-Written 2026-11-20 for the OO-1 and moved to the OO-2 on 2026-12-11, against the **OO-2 SDK 0.1.0** (oocs
+Written 2026-11-20 for the OO-1 and moved to the OO-2 on 2026-12-11, built since 2026-12-16 with the **OO-2 SDK 0.2.0** (OODOS 2.9), and first written against SDK 0.1.0 (oocs
 `sdk/pins`: oocc `6c7f34cd`, oodos `d8ee0ef3`, kit `oo2/0.12`) and **OODOS 2.7**'s Programmer's Guide (oodos `main`
 `0861b88`). The plan is [PLAN.md](PLAN.md); the screens are in [mockups/](mockups/); the art, audio and the scripts
 that make them are in [art/](art/), [audio/](audio/) and [tools/](tools/).
