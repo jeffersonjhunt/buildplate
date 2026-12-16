@@ -19,8 +19,8 @@ static int passed, failed;
 
 /* --- Pieces: every (piece, rotation) state matches the SRS reference table ---
  *
- * REF is the standard SRS shapes, 7 pieces x 4 rotations x 4 cells (dx, dy), box origin top-left,
- * dx right, dy down. 4x4 box for I and O, 3x3 for the rest. This is the authority: a moved cell
+ * REF is the standard SRS shapes as they are usually drawn, 7 pieces x 4 rotations x 4 cells (dx, dy), box origin
+ * top-left, dy down; SHAPES is y up like the board, so the check turns REF over. 4x4 box for I and O, 3x3 for the rest. This is the authority: a moved cell
  * in any rotation is caught. */
 static const signed char REF[7][4][4][2] = {
     /* I (4x4) */
@@ -170,10 +170,10 @@ static void test_collision_walls(void)
     /* I piece at x=6: rightmost cx=9, in bounds. Should NOT collide. */
     CHECK(board_collides(PT_I, ROT_0, 6, 0) == 0, "no collision: I at x=6 fits");
 
-    /* I piece at y=-1: cells at dy=1 -> cy=0, in bounds. y=-2: cy=-1, out */
+    /* I piece at y=-2: cells at dy=2 -> cy=0, in bounds. y=-3: cy=-1, out */
     CHECK(board_collides(PT_I, ROT_0, 0, -3) == 1, "collision: I at y=-3 hits floor");
 
-    /* I piece at y=0: cells at dy=1 -> cy=1, in bounds. Should NOT collide. */
+    /* I piece at y=0: cells at dy=2 -> cy=2, in bounds. Should NOT collide. */
     CHECK(board_collides(PT_I, ROT_0, 0, 0) == 0, "no collision: I at y=0 fits");
 
     /* T piece at x=-1: leftmost cell dx=0 -> cx=-1 */
@@ -191,16 +191,16 @@ static void test_collision_floor_ceil(void)
 {
     board_clear();
 
-    /* T at y=38: cells at dy=1 -> cy=39, in bounds. Should NOT collide. */
+    /* T at y=37: its point at dy=2 -> cy=39, in bounds. Should NOT collide. */
     CHECK(board_collides(PT_T, ROT_0, 0, 37) == 0, "no collision: T at y=37 fits");
 
-    /* T at y=39: cells at dy=1 -> cy=40, out of bounds */
+    /* T at y=38: its point at dy=2 -> cy=40, out of bounds */
     CHECK(board_collides(PT_T, ROT_0, 0, 38) == 1, "collision: T at y=38 hits ceiling");
 
-    /* I at y=39: cells at dy=1 -> cy=40, out */
+    /* I at y=38: cells at dy=2 -> cy=40, out */
     CHECK(board_collides(PT_I, ROT_0, 0, 38) == 1, "collision: I at y=38 hits ceiling");
 
-    /* I at y=38: cells at dy=1 -> cy=39, in bounds */
+    /* I at y=37: cells at dy=2 -> cy=39, in bounds */
     CHECK(board_collides(PT_I, ROT_0, 0, 37) == 0, "no collision: I at y=37 fits");
 }
 
@@ -272,25 +272,23 @@ static void test_row_fill(void)
 
     CHECK(board_row_fill(0) == 0, "row fill: empty board row 0 is 0");
 
-    /* Place an I at (0, 0): fills row 1 (cells at dy=1). Row 0 stays 0. */
+    /* Place an I at (0, -1): fills row 1 (cells at dy=2). Row 0 stays 0. */
     board_place(PT_I, ROT_0, 0, -1);
-    CHECK(board_row_fill(1) == 4, "row fill: I at y=0 fills row 1 to 4");
-    CHECK(board_row_fill(0) == 0, "row fill: I at y=0 does not fill row 0");
+    CHECK(board_row_fill(1) == 4, "row fill: I at y=-1 fills row 1 to 4");
+    CHECK(board_row_fill(0) == 0, "row fill: I at y=-1 does not fill row 0");
 
-    /* Place another I at (0, 1): cells at dy=1 -> row 2. */
+    /* Place another I at (0, 0): cells at dy=2 -> row 2. */
     board_place(PT_I, ROT_0, 0, 0);
-    CHECK(board_row_fill(2) == 4, "row fill: I at y=1 fills row 2 to 4");
+    CHECK(board_row_fill(2) == 4, "row fill: I at y=0 fills row 2 to 4");
 
-    /* Fill row 0 completely: place I at (0,-1)? No, y must be >= 0.
-     * Instead, place 4 I pieces at different x to fill row 1. */
+    /* Fill row 1 completely: two I's, then an O in the last two columns. */
     board_clear();
     board_place(PT_I, ROT_0, 0, -1);  /* row 1: cols 0-3 */
     board_place(PT_I, ROT_0, 4, -1);  /* row 1: cols 4-7 */
     CHECK(board_row_fill(1) == 8, "row fill: two I's fill row 1 to 8");
     CHECK(board_row_full(1) == 0, "row full: 8 is not full");
 
-    /* Fill the remaining 2: place O at (8, 0)? O cells at (9,0)(10,0)(9,1)(10,1) — x=10 is out of bounds.
-     * Place O at (7, 0): cells at (8,0)(9,0)(8,1)(9,1). Row 0: cols 8,9. Row 1: cols 8,9. */
+    /* The O's cells are at dx 1-2, dy 2-3: at (7, -2) they are columns 8 and 9 of rows 0 and 1. */
     board_place(PT_O, ROT_0, 7, -2);
     CHECK(board_row_fill(1) == 10, "row fill: +O fills row 1 to 10");
     CHECK(board_row_full(1) == 1, "row full: 10 is full");
@@ -309,37 +307,62 @@ static void test_board_cell_obb(void)
     CHECK(board_cell(9, 39) == 0, "board_cell: empty board (9,39) is 0");
 }
 
-/* --- B4: SRS kick table verification ---
- * Spot-check known kick offsets against the SRS reference. */
+/* --- B4: every entry of both SRS kick tables ---
+ *
+ * The reference is SRS's own definition, not a copy of the tables: each rotation state has five offsets, and the kick
+ * from one state to another is the difference of their offsets (dx right, dy up). The I's box turns about a point
+ * half a cell off its true centre, so its first difference is taken away from all five. */
+static const signed char OFF_JLSTZ[4][5][2] = {
+    {{0,0},{0,0},{0,0},{0,0},{0,0}},
+    {{0,0},{1,0},{1,-1},{0,2},{1,2}},
+    {{0,0},{0,0},{0,0},{0,0},{0,0}},
+    {{0,0},{-1,0},{-1,-1},{0,2},{-1,2}},
+};
+static const signed char OFF_I[4][5][2] = {
+    {{0,0},{-1,0},{2,0},{-1,0},{2,0}},
+    {{-1,0},{0,0},{0,0},{0,1},{0,-2}},
+    {{-1,1},{1,1},{-2,1},{1,0},{-2,0}},
+    {{0,1},{0,1},{0,1},{0,-1},{0,2}},
+};
+
+static int kicks_match(const struct kick (*table)[5], const signed char (*off)[5][2])
+{
+    int from, turn, to, i, k, n = 0, bad = 0;
+    for (from = 0; from < 4; from++) {
+        for (turn = 1; turn < 4; turn += 2) {
+            to = (from + turn) % 4;
+            for (i = 0; i < 5; i++) {
+                int want[2];
+                for (k = 0; k < 2; k++)
+                    want[k] = off[from][i][k] - off[to][i][k] - (off[from][0][k] - off[to][0][k]);
+                if (table[from*4+to][i].dx != want[0] || table[from*4+to][i].dy != want[1]) bad++;
+                n++;
+            }
+        }
+    }
+    return n == 40 && bad == 0;
+}
+
 static void test_srs_kick_table(void)
 {
-    /* JLSTZ 0->R: kicks should be (0,0)(-1,0)(-1,1)(0,-2)(-1,-2) */
-    CHECK(KICK_JLSTZ[0*4+1][0].dx == 0 && KICK_JLSTZ[0*4+1][0].dy == 0,
-          "SRS: JLSTZ 0->R kick 0 is (0,0)");
-    CHECK(KICK_JLSTZ[0*4+1][1].dx == -1 && KICK_JLSTZ[0*4+1][1].dy == 0,
-          "SRS: JLSTZ 0->R kick 1 is (-1,0)");
-    CHECK(KICK_JLSTZ[0*4+1][2].dx == -1 && KICK_JLSTZ[0*4+1][2].dy == 1,
-          "SRS: JLSTZ 0->R kick 2 is (-1,1)");
-    CHECK(KICK_JLSTZ[0*4+1][3].dx == 0 && KICK_JLSTZ[0*4+1][3].dy == -2,
-          "SRS: JLSTZ 0->R kick 3 is (0,-2)");
-    CHECK(KICK_JLSTZ[0*4+1][4].dx == -1 && KICK_JLSTZ[0*4+1][4].dy == -2,
-          "SRS: JLSTZ 0->R kick 4 is (-1,-2)");
+    struct game g;
 
-    /* JLSTZ 0->L: kicks should be (0,0)(1,0)(1,1)(0,-2)(1,-2) */
-    CHECK(KICK_JLSTZ[0*4+3][1].dx == 1 && KICK_JLSTZ[0*4+3][1].dy == 0,
-          "SRS: JLSTZ 0->L kick 1 is (1,0)");
+    CHECK(kicks_match(KICK_JLSTZ, OFF_JLSTZ), "SRS: all 40 JLSTZ kicks match the reference");
+    CHECK(kicks_match(KICK_I, OFF_I), "SRS: all 40 I kicks match the reference");
 
-    /* I 0->R: kicks should be (0,0)(-2,0)(1,0)(-2,-1)(1,2) */
-    CHECK(KICK_I[0*4+1][1].dx == -2 && KICK_I[0*4+1][1].dy == 0,
-          "SRS: I 0->R kick 1 is (-2,0)");
-    CHECK(KICK_I[0*4+1][3].dx == -2 && KICK_I[0*4+1][3].dy == -1,
-          "SRS: I 0->R kick 3 is (-2,-1)");
-    CHECK(KICK_I[0*4+1][4].dx == 1 && KICK_I[0*4+1][4].dy == 2,
-          "SRS: I 0->R kick 4 is (1,2)");
-
-    /* Unused transitions are all zeros */
-    CHECK(KICK_JLSTZ[0*4+2][0].dx == 0 && KICK_JLSTZ[0*4+2][4].dy == 0,
-          "SRS: unused transition 0->2 is all zeros");
+    /* An I standing against a wall turns flat along it. */
+    game_init(&g, 1, 1234);
+    g.type = PT_I;
+    g.rot = ROT_L;
+    g.px = 8;
+    g.py = 10;
+    CHECK(game_rotate(&g, 1) && g.px == 6, "SRS: an I at the right wall turns, and ends against it");
+    game_init(&g, 1, 1234);
+    g.type = PT_I;
+    g.rot = ROT_L;
+    g.px = -1;
+    g.py = 10;
+    CHECK(game_rotate(&g, 1) && g.px == 0, "SRS: an I at the left wall turns, and ends against it");
 }
 
 /* --- B4: srs_kick returns the first fitting kick --- */
@@ -1398,6 +1421,52 @@ static void test_tspin_zero(void)
     CHECK((g.events & EV_TSPIN) && !(g.events & EV_CLEAR), "tspin zero: T-spin event, no clear event");
 }
 
+/* --- A T-spin is rotated into place: rotated high and then brought down, it is not one --- */
+static void tspin_slot(struct game *g, int high)
+{
+    int i;
+    game_init(g, 1, 1234);
+    for (i = 0; i < 4; i++) board_set_cell(3, i, PT_I);
+    board_set_cell(5, 0, PT_I);
+    g->type = PT_T;
+    g->rot = ROT_0;
+    g->px = 3;
+    g->py = high ? 12 : 0;
+    g->lowest_y = g->py;
+    if (!high) {
+        /* Already turned and down in the slot: what is under test is the rotation there. */
+        g->rot = ROT_R;
+        g->last_was_rot = 1;
+    } else {
+        game_rotate(g, 1);
+    }
+}
+
+static void test_tspin_then_drop(void)
+{
+    struct game g;
+    int i;
+
+    tspin_slot(&g, 0);
+    game_hard_drop(&g);
+    CHECK(g.tspin == 1, "tspin: rotated in place, a drop of no rows keeps it");
+
+    tspin_slot(&g, 1);
+    CHECK(g.last_was_rot == 1, "tspin: the rotation up high happened");
+    game_hard_drop(&g);
+    CHECK(g.tspin == 0, "tspin: rotated high and hard dropped is not one");
+
+    tspin_slot(&g, 1);
+    g.job = 5;
+    for (i = 0; i < 60 && !(g.events & EV_LOCK); i++) game_step(&g, ACT_DOWN, 0);
+    CHECK((g.events & EV_LOCK) && g.tspin == 0, "tspin: rotated high and soft dropped is not one");
+
+    tspin_slot(&g, 1);
+    g.job = 10;
+    for (i = 0; i < 200 && !(g.events & EV_LOCK); i++) game_step(&g, 0, 0);
+    CHECK((g.events & EV_LOCK) && g.tspin == 0, "tspin: rotated high and fallen is not one");
+}
+
 /* --- Jobs from a later start; a very long overtime --- */
 static void test_job_start_and_long(void)
 {
@@ -1602,6 +1671,7 @@ int main(void)
     test_das_arr();
     test_no_lock_in_air();
     test_tspin_zero();
+    test_tspin_then_drop();
     test_job_start_and_long();
     test_lock_report();
     test_replay_t();

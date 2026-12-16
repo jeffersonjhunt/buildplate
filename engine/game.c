@@ -122,6 +122,7 @@ static int move_down(struct game *g)
 {
     if (!can_move_down(g)) return 0;
     g->py--;
+    g->last_was_rot = 0;   /* a T-spin is rotated into place: any move down after it cancels it */
     if (g->py < g->lowest_y) {
         g->lowest_y = g->py;
         g->lock_resets = 0;
@@ -221,6 +222,7 @@ void game_hard_drop(struct game *g)
         g->py--;
         rows++;
     }
+    if (rows > 0) g->last_was_rot = 0;
     if (rows > 0) {
         score_add(g, (uint32_t)rows * 2);
     }
