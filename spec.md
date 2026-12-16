@@ -423,8 +423,9 @@ pixel for pixel, with its coordinates and colours.
   shift. Logic never waits for either.
 - HUD: redraw OUTPUT, JOB and LAYERS only when `events` says they changed.
 - Callout ("TRIPLE", "T-SPIN DOUBLE", "QUAD B2B", "COMBO 3") cleared after 60 frames.
-- Pause: the well filled with empty rows, HOLD and NEXT cleared, sprites 0–7 hidden (no pause-scumming); all
-  redrawn on resume after the countdown.
+- Pause (the owner, 2026-12-16, stax issue 10): the job's dimmed picture fills the screen, with LINE HOLD and the keys
+  over it. The panels, the well and the sprites are not shown (no pause-scumming). A resume's countdown has the play
+  screen with the well, HOLD and NEXT empty; they are back when play starts.
 - Game over: the stack turns grey a row every 2 frames from the bottom (grey cells from the sheet), then the LINE
   STOP box.
 
@@ -526,7 +527,7 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
   returns the tune's handle (its songs and clock in the result). Play with `snd_cmd(SOP_TUNE_PLAY)`: the tune, song
   0, its own clock, length 0 (until stopped). A two-SID tune takes both SIDs. All ten are loaded at startup (about
   140 KB). A job's song starts when its card comes up; overtime keeps the tenth's.
-- **Pause and resume:** `SOP_TUNE_PAUSE`, and `SOP_TUNE_RESUME` when play goes on, after the countdown.
+- **Pause:** the song plays on, through the pause and after it (the owner, 2026-12-16, stax issue 10).
   `SOP_TUNE_STOP` on game over and at the title.
 - **Volumes:** the settings' MUSIC VOL sets `SOP_MIX` for source 0 (tunes), 0–10 mapped onto 0–255; effects keep
   source 2 at 255. Not `SOP_VOLUME`, the master, which would turn the effects down too. MUSIC OFF stops the tune;
@@ -600,7 +601,7 @@ each and a total (`staxtest: 214 passed, 0 failed`); `test/engine.test` runs it 
 - **Pixels** with `pixel X Y RGB`: points on the title plate, the panels and the well's frame against the mockups'
   PNGs; a locked cell and the falling piece's sprite at their places; `screen FILE` to save a frame for a look.
 - **Required:** the title shown; a game starts with its job card; hold right and the piece reaches the wall (the
-  sprite's pixels at column 9); hard drop and the well's pixels; pause blanks the well; Q returns to the shell;
+  sprite's pixels at column 9); hard drop and the well's pixels; pause hides the game; Q returns to the shell;
   `STAX.UI` missing gives the error line and the prompt; and `STAX -T`, a built-in replay through the real program
   that prints the final score and the state's checksum, against golden values.
 
@@ -612,7 +613,7 @@ each and a total (`staxtest: 214 passed, 0 failed`); `test/engine.test` runs it 
 - [ ] DAS 10 / ARR 2 slides; ARR 0 jumps to the wall; a quick tap of rotate is never lost.
 - [ ] A USB gamepad plays the game.
 - [ ] Ghost and hard drop always agree; a piece slides along the floor for 15 resets, then locks.
-- [ ] Music pauses with the game and stops on exit; no key is lost while it plays.
+- [ ] Music plays on through a pause and stops on exit; no key is lost while it plays.
 - [ ] Effects play over the music, a quad's never cut off by a move's; the game runs silent without a sound card.
 - [ ] High score and settings survive a restart.
 - [ ] A background job (`&` at the shell) doesn't make play stutter.

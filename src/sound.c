@@ -16,13 +16,8 @@ unsigned sound_tunes;
 
 static int have_card;
 static unsigned tune[SONGS];            /* the card's handles, 0 for a song that isn't there */
-static unsigned playing;                /* the handle of the one playing or paused, 0 none */
+static unsigned playing;                /* the handle of the one playing, 0 none */
 static int again;                       /* it has been started again already */
-
-static void command(unsigned op)
-{
-    if (playing) (void)snd_cmd(op, 0, 0, 0, 0);
-}
 
 int sound_open(void)
 {
@@ -72,12 +67,9 @@ void sound_job(unsigned job)
     if (have_card && tune[i]) start(tune[i]);
 }
 
-void sound_pause(void)  { command(SOP_TUNE_PAUSE); }
-void sound_resume(void) { command(SOP_TUNE_RESUME); }
-
 void sound_stop(void)
 {
-    command(SOP_TUNE_STOP);
+    if (playing) (void)snd_cmd(SOP_TUNE_STOP, 0, 0, 0, 0);
     playing = 0;
 }
 

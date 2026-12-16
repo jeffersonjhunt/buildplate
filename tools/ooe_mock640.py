@@ -627,16 +627,15 @@ def scr_play(bg, active=("T", 4, 3, 10), action=None, flash_rows=()):
 
 def scr_pause(bg):
     img = dim(bg)
-    header(img)
-    well(img, ["." * 10] * 20)
-    text(img, (W - tw("LINE HOLD")) // 2, 160, "LINE HOLD", AMBER)
+    x = (W - tw("LINE HOLD")) // 2
+    for dx, dy in ((-2, -2), (2, -2), (-2, 2), (2, 2)):
+        text(img, x + dx, 160 + dy, "LINE HOLD", PANEL)
+    text(img, x, 160, "LINE HOLD", AMBER)
     for i, (s, sel) in enumerate((("RESUME", True), ("RESTART", False), ("SETTINGS", False), ("QUIT", False))):
         y = 208 + i * 24
         text(img, PF_X * C + 24, y, s, BONE if sel else DIM)
         if sel:
             text(img, PF_X * C + 4, y, ">", AMBER)
-    left(img, hold=None)
-    right(img, nxt=())
     footer(img, "ESC RESUME   Q QUIT")
     return img
 

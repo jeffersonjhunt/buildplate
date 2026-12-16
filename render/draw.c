@@ -428,21 +428,22 @@ unsigned draw_callout_clear(struct screen *s)
 
 unsigned draw_pause(struct screen *s)
 {
-    unsigned i, e;
-    e = draw_well_empty(s);
-    if (!e) e = draw_fill(s, HOLD_X, HOLD_Y, PREV_W, PREV_H, C_PANEL);
-    for (i = 0; i < 5 && !e; i++)
-        e = draw_fill(s, NEXT_X, NEXT_Y + i * NEXT_PITCH, PREV_W, PREV_H, C_PANEL);
+    unsigned e = draw_backdrop(s, 0, 0, 640, 480);
+    /* A dark edge all round, for the bright pictures: job 9's sun is nearly the words' own colour. */
+    if (!e) e = text_centred(s, 318, 158, C_PANEL, "LINE HOLD");
+    if (!e) e = text_centred(s, 322, 158, C_PANEL, "LINE HOLD");
+    if (!e) e = text_centred(s, 318, 162, C_PANEL, "LINE HOLD");
+    if (!e) e = text_centred(s, 322, 162, C_PANEL, "LINE HOLD");
     if (!e) e = text_centred(s, 320, 160, C_VALUE, "LINE HOLD");
     if (!e) e = draw_footer(s, "ESC RESUME   R RESTART   Q QUIT");
     return e;
 }
 
-unsigned draw_resume(struct screen *s)
+unsigned draw_resume(struct screen *s, const struct game *g)
 {
-    unsigned e = draw_well_empty(s);
-    if (!e) e = draw_callout_clear(s);
-    if (!e) e = draw_footer(s, KEYS_PLAY);
+    unsigned e = draw_chrome(s);
+    if (!e) e = draw_well_empty(s);
+    if (!e) e = draw_hud(s, g, EV_LOCK | EV_NEWJOB | EV_CLEAR);
     return e;
 }
 

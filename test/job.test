@@ -650,11 +650,11 @@ pixel 300 340 C50
 pixel 60 380 C50
 pixel 90 380 111
 
-# Then the pause, over the new picture: an empty well with LINE HOLD across it. It stays.
+# Then the pause: the new picture with LINE HOLD over it. It stays.
 sleep 4500
 pixel 422 200 953
 pixel 251 165 FA0
-pixel 253 413 211
+pixel 253 413 112
 key down esc
 sleep 50
 key up esc

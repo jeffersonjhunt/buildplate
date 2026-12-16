@@ -58,13 +58,15 @@ pixel 32 367 444
 pixel 16 464 111
 pixel 16 448 443
 
-# Pause: an empty well with LINE HOLD across it (the stem of its L).
+# Pause: the picture alone, LINE HOLD over it (the stem of its L). The panels and the well are gone.
 key down p
 sleep 150
 key up p
 sleep 100
-pixel 248 104 211
+pixel 248 104 000
 pixel 251 165 FA0
+pixel 430 440 222
+pixel 285 413 222
 
 # Resume (P again) goes back to the countdown; let it play out.
 key down p

@@ -82,7 +82,7 @@ platform is the OO-2 under OODOS 2.x, built with the OO-2 SDK (spec, "Rules of t
 
 - `tools/mksid.py` and `player/`: each song of `tools/stax_album.py` as a two-SID PSID (SID B at `$D420`, marked for
   the 8580) with a 6502 play routine; `JOB01.SID`–`JOB10.SID`. Loading by `snd_fload` (`SOP_TUNE_LOAD`), playing,
-  pause, resume, the music volume by `SOP_MIX`, job changes, a tune's stall or end handled.
+  on through a pause, the music volume by `SOP_MIX`, job changes, a tune's stall or end handled.
 - **Measure** the play routine's worst frame on the 6510 (about 17,000 cycles is the frame).
 - **Done:** for all ten songs, every frame's SID registers from the play routine equal `sidtrack.play()`'s; the
   game's exit line counts each job's tune started.

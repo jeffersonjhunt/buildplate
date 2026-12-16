@@ -12,11 +12,10 @@ int sound_open(void);
 /* Silence, and the card given back. */
 void sound_close(void);
 
-/* A job's song from its start, in place of the one playing. Past the 10th, the 10th's. */
+/* A job's song from its start, in place of the one playing. Past the 10th, the 10th's. It plays on while the game is
+ * paused. */
 void sound_job(unsigned job);
 
-void sound_pause(void);
-void sound_resume(void);
 void sound_stop(void);
 
 /* The songs' volume, 0-10. */

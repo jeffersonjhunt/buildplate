@@ -267,14 +267,11 @@ static void frame_countdown(void)
     if (!entered) {
         entered = 1;
         frames_left = 60 * 3;
-        if (resuming) (void)draw_resume(&scr);
+        if (resuming) (void)draw_resume(&scr, &g);
         else draw_play();
     }
     if (frames_left <= 0) {
-        if (resuming) {
-            draw_play();
-            sound_resume();
-        }
+        if (resuming) draw_play();
         enter(ST_PLAYING);
         return;
     }
@@ -404,12 +401,7 @@ static void frame_paused(void)
 
     if (!entered) {
         entered = 1;
-        sound_pause();
-        if (pause_due) {
-            /* From the job card: the play screen is not there yet. */
-            pause_due = 0;
-            draw_play();
-        }
+        pause_due = 0;
         draw_sprites_hide(&scr);
         (void)draw_pause(&scr);
     }
