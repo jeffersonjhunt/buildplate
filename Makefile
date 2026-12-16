@@ -21,6 +21,7 @@ ENGHDR := $(filter-out $(GENHDR),stax.h $(wildcard src/*.h engine/*.h))
 HDR    := $(ENGHDR) $(GENHDR) $(wildcard render/*.h)
 CFLAGS := -t oodos -O --warnings-as-errors -I. -Isrc -Irender
 B      := build
+APP    := $(B)/$(NAME).APP
 
 TESTS  := test/stax.test test/play.test test/job.test test/engine.test
 ENGINE := 1
@@ -30,6 +31,9 @@ STAXTEST_SRC := test/staxtest.c engine/pieces.c engine/rng.c engine/board.c \
                 engine/srs.c engine/game.c src/engine.c
 
 all: $(B)/$(NAME).816
+
+# A step that fails leaves nothing behind for the next make to take as done.
+.DELETE_ON_ERROR:
 
 # cl65 finds the compiler, assembler and linker beside itself, and os.h, the libraries and oodos.cfg in the SDK's
 # include/, lib/ and cfg/. --warnings-as-errors is the spec's "warnings as errors". -m writes the map, -Ln the
@@ -46,7 +50,7 @@ $(B)/STAX-T.816: $(SRC) $(HDR) | $(B)
 $(B)/STAX-S.816: $(SRC) $(HDR) | $(B)
 	$(OO2SDK)/bin/cl65 $(CFLAGS) -DSTAX_SEED=12345u -m $(B)/STAX-S.map -Ln $(B)/STAX-S.lbl -o $@ $(SRC) os.lib
 
-app: $(B)/app.stamp
+app: $(APP)/COMMAND.816
 
 card: $(B)/$(NAME).img
 
@@ -68,29 +72,35 @@ staxtest: $(B)/staxtest
 
 # STAX.APP, the game as it ships: one bundle, the program and everything it loads. To install it, copy it whole to a
 # folder, or to SYSTEM:/System/Commands to run it from anywhere.
-APP    := $(B)/$(NAME).APP
+# It is emptied first, so that it holds nothing the game no longer has; the program goes in last, and stands for it.
 DATA   := $(B)/$(NAME).UI $(B)/$(NAME).FNT $(B)/$(NAME).SPR
-$(B)/app.stamp: $(B)/$(NAME).816 $(DATA) $(B)/screens.stamp
+$(APP)/COMMAND.816: $(B)/$(NAME).816 $(DATA) $(B)/screens.stamp
 	mkdir -p $(APP)
-	cp $(B)/$(NAME).816 $(APP)/COMMAND.816
+	rm -f $(APP)/*
 	cp $(DATA) $(B)/scr/*.SCR $(APP)/
-	touch $@
+	cp $(B)/$(NAME).816 $@
 
 # The test card: the SDK's OODOS card with a volume of our own, STAX:, big enough for the game and what is still to
-# come. It holds the bundle, the test programs beside it (they use its files), and in BARE a bundle without the jobs'
-# pictures. The card starts in STAX:. (mkfs.oofs makes the volume afresh each time.)
+# come. It holds the bundle, the test programs beside it (they use its files), and two broken bundles: in BARE
+# one without the jobs' pictures but for half of job 1's, and in NOUI one without its data. The card starts in STAX:. (mkfs.oofs makes the volume afresh each time.)
 VOLSIZE   := 32M
 TESTPROGS := $(B)/STAX-T.816 $(B)/STAX-S.816 $(B)/STAXTEST.816
 OOFS       = $(OO2SDK)/bin/oofs $(B)/$(NAME).OOF
-$(B)/$(NAME).OOF: $(B)/app.stamp $(TESTPROGS)
-	mkdir -p $(B)/bare/$(NAME).APP
+$(B)/$(NAME).OOF: $(APP)/COMMAND.816 $(TESTPROGS)
+	mkdir -p $(B)/bare/$(NAME).APP $(B)/noui/$(NAME).APP
+	rm -f $(B)/bare/$(NAME).APP/* $(B)/noui/$(NAME).APP/*
 	cp $(APP)/COMMAND.816 $(APP)/$(NAME).* $(APP)/TITLE.SCR $(B)/bare/$(NAME).APP/
+	head -c 300000 $(APP)/BG01.SCR > $(B)/bare/$(NAME).APP/BG01.SCR
+	cp $(APP)/COMMAND.816 $(B)/noui/$(NAME).APP/
 	$(OO2SDK)/bin/mkfs.oofs -q -s $(VOLSIZE) -L $(NAME) $@
 	$(OOFS) cp -r $(APP) :$(NAME).APP
 	$(OOFS) flags $(NAME).APP +bundle
 	$(OOFS) mkdir BARE
 	$(OOFS) cp -r $(B)/bare/$(NAME).APP :BARE/$(NAME).APP
 	$(OOFS) flags BARE/$(NAME).APP +bundle
+	$(OOFS) mkdir NOUI
+	$(OOFS) cp -r $(B)/noui/$(NAME).APP :NOUI/$(NAME).APP
+	$(OOFS) flags NOUI/$(NAME).APP +bundle
 	for p in $(TESTPROGS); do $(OOFS) cp $$p :$$(basename $$p) && $(OOFS) settype $$(basename $$p) X816 || exit 1; done
 
 $(B)/$(NAME).img: $(B)/$(NAME).OOF

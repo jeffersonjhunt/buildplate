@@ -39,6 +39,8 @@ def write(name, img):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    for old in OUT.glob("*.SCR"):       # a screen no longer made must not stay: the bundle takes them all
+        old.unlink()
     art = ROOT / "art" / "backdrops"
     title = Image.open(art / "title-grid-horizon.png").convert("RGB")
     write("TITLE.SCR", m.to444(m.title_plate(title)))
