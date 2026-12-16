@@ -120,6 +120,25 @@ def write_sprpal_h():
 SHEET_H = 180
 
 
+# A panel's ends are pictures, for their rounded corners; the game fills what is between them. A frame is as
+# ooe_mock640's panel() and LINE STOP box draw them: a filled rounded rectangle and a rounded outline inside it.
+# name, y on the sheet, width, an end's height; then the fill's inset and radius, the line's radius, width and colour.
+FRAME_X = 400
+FRAME_KEY = (255, 0, 255)       # the pixels outside the corners: the blit's colour key
+FRAMES = [
+    ("SIDE", 0, 176, 14, 2, 8, 6, 1, LINE),        # HOLD, SHIFT, NEXT and the callout
+    ("WELL", 32, 192, 14, 2, 8, 6, 1, LINE),
+    ("STOP", 64, 216, 16, 0, 10, 8, 2, m640.RED),
+]
+
+
+def draw_frame(img, w, h, inset, radius, line_radius, line_width, line):
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([inset, inset, w - 1 - inset, h - 1 - inset], radius=radius, fill=PANEL)
+    d.rounded_rectangle([6, 6, w - 7, h - 7], radius=line_radius, outline=line, width=line_width)
+
+
 def make_sheet():
     """The UI sheet as a list of rows, each 640 RGB444 words."""
     from PIL import Image, ImageDraw
@@ -149,27 +168,20 @@ def make_sheet():
     for c in range(10):
         m640.well_cell(img, c * 16, 16)
 
-    # row 2-3: panel corners (8x8), four of each colour used
-    # the panel uses LINE for its outline, PANEL for its fill
-    for i, col in enumerate([LINE, PANEL]):
-        d.rectangle([i * 8, 32, i * 8 + 7, 39], fill=col)
-
     # row 4: the OO-2 plate, 24 px (header size)
     m640.plate(img, 0, 48, 24)
 
     # row 4 (continued): ONE OFF STAX at 2x (header name)
     m640.text(img, 32, 48, m640.NAME, BONE)
 
-    # row 5: the OO-2 plate, 48 px (title size), clear of the 24 px one (rows 48-71)
-    m640.plate(img, 0, 80, 48)
-
-    # row 5-6: ONE OFF at 3x, STAX at 8x with shadow (title)
-    m640.text(img, 56, 76, "ONE OFF", BONE, scale=3)
-    m640.text(img, 56, 100, "STAX", AMBER, scale=8, shadow=ORANGE)
-
-    # row 7: the two stamps
-    m640.stamp(img, 0, 160, "STACK FAST")
+    # row 7: the stamp for a new high score
     m640.stamp(img, 200, 160, "NEW HI SHIFT")
+
+    # at the right: the panels' tops and bottoms, with their rounded corners
+    for name, y, w, cap, *how in FRAMES:
+        f = Image.new("RGB", (w, 2 * cap), FRAME_KEY)
+        draw_frame(f, w, 2 * cap, *how)
+        img.paste(f, (FRAME_X, y))
 
     # save the PNG
     ART.mkdir(exist_ok=True)
@@ -220,12 +232,6 @@ def write_sheet_h():
     lines.append("#define WELL_ROW_W  160u")
     lines.append("#define WELL_ROW_H  16u")
     lines.append("")
-    lines.append("/* panel corners, row 2 */")
-    lines.append("#define CORNER_LINE_X 0u")
-    lines.append("#define CORNER_LINE_Y 32u")
-    lines.append("#define CORNER_PAN_X  8u")
-    lines.append("#define CORNER_PAN_Y  32u")
-    lines.append("")
     lines.append("/* OO-2 plate, 24 px (header) */")
     lines.append("#define PLATE24_X  0u")
     lines.append("#define PLATE24_Y  48u")
@@ -238,30 +244,15 @@ def write_sheet_h():
     lines.append("#define NAME_W  %du" % (len(m640.NAME) * 8 * 2))
     lines.append("#define NAME_H  16u")
     lines.append("")
-    lines.append("/* OO-2 plate, 48 px (title) */")
-    lines.append("#define PLATE48_X  0u")
-    lines.append("#define PLATE48_Y  80u")
-    lines.append("#define PLATE48_W  48u")
-    lines.append("#define PLATE48_H  48u")
+    lines.append("/* the panels' ends: each the top, then the bottom under it; the blit's key is what lies outside them */")
+    lines.append("#define FRAME_KEY  0x%03Xu" % word444(FRAME_KEY))
+    lines.append("#define FRAME_X  %du" % FRAME_X)
+    for name, y, w, cap, *_ in FRAMES:
+        lines.append("#define FRAME_%s_Y  %du" % (name, y))
+        lines.append("#define FRAME_%s_W  %du" % (name, w))
+        lines.append("#define FRAME_%s_CAP  %du" % (name, cap))
     lines.append("")
-    lines.append("/* ONE OFF at 3x (title) */")
-    lines.append("#define TITLE_ONEOFF_X  56u")
-    lines.append("#define TITLE_ONEOFF_Y  76u")
-    lines.append("#define TITLE_ONEOFF_W  %du" % (len("ONE OFF") * 8 * 3))
-    lines.append("#define TITLE_ONEOFF_H  %du" % (7 * 3))
-    lines.append("")
-    lines.append("/* STAX at 8x with shadow (title) */")
-    lines.append("#define TITLE_STAX_X  56u")
-    lines.append("#define TITLE_STAX_Y  100u")
-    lines.append("#define TITLE_STAX_W  %du" % (len("STAX") * 8 * 8))
-    lines.append("#define TITLE_STAX_H  %du" % (7 * 8))
-    lines.append("")
-    lines.append("/* stamps */")
-    lines.append("#define STAMP_FAST_X  0u")
-    lines.append("#define STAMP_FAST_Y  160u")
-    lines.append("#define STAMP_FAST_W  200u")
-    lines.append("#define STAMP_FAST_H  20u")
-    lines.append("")
+    lines.append("/* the stamp */")
     lines.append("#define STAMP_HI_X  200u")
     lines.append("#define STAMP_HI_Y  160u")
     lines.append("#define STAMP_HI_W  200u")
