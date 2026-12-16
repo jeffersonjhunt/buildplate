@@ -11,18 +11,17 @@
 #include <stdint.h>
 
 /* xorshift16: returns a new 16-bit value, the state is updated. The state must never be 0.
- * The intermediate is uint32_t (fixed width on every target) and the state is masked to 16 bits after each
- * step, so the sequence is the standard xorshift16 (shifts 13, 17, 5) and the same on the card and natively. */
+ * Shifts 7, 9, 8: a full-period triple for 16 bits, so every nonzero state is visited once in 65,535 calls.
+ * (13, 17, 5 is the 32-bit triple: in 16 bits its right shift does nothing and the cycle is a few values.)
+ * The state is masked to 16 bits after each step, so the sequence is the same on the card and natively. */
 unsigned short xorshift16(unsigned short *state)
 {
     uint32_t x = *state;
-    x ^= x << 13;
+    x ^= x << 7;
     x &= 0xFFFF;
-    x ^= x >> 17;
+    x ^= x >> 9;
+    x ^= x << 8;
     x &= 0xFFFF;
-    x ^= x << 5;
-    x &= 0xFFFF;
-    if (x == 0) x = 1;   /* force nonzero */
     *state = (unsigned short)x;
     return (unsigned short)x;
 }

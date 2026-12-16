@@ -1,8 +1,7 @@
 /* input.h: the bridge from OODOS's input events to the engine's masks.
  *
  * input.c reads in_read's events (the keyboard's keys, with INK_KEY|INO_TAKE) and turns each key's down and up into
- * an engine_press or engine_release. The mapping from a key (its HID usage, or its character) to an action is the
- * set agreed in docs/B1-plan.md (question 2): arrows, x, z, space, c, p and esc.
+ * an engine_press or engine_release. The mapping from a key (its HID usage) to an action is the spec's.
  *
  * The engine's actions and masks are in engine.h; this file owns only the key-to-action table and the event loop. */
 #ifndef STAX_INPUT_H
@@ -17,5 +16,8 @@ unsigned input_open(void);
 /* Drain the events waiting and update the engine's held and pressed masks. Non-blocking: it reads whatever is
  * there now, so a key pressed and released within one frame still reaches the pressed mask (the tap test). */
 void input_poll(struct engine *e);
+
+/* When the last key press happened (the event's own milliseconds): part of a new game's seed. */
+extern uint32_t input_time;
 
 #endif

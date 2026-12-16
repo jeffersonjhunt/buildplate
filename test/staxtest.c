@@ -8,6 +8,7 @@
  * MIT licence: see TRADEMARKS.md. */
 #include <stdio.h>
 #include "engine.h"
+#include "events.h"
 
 static int passed, failed;
 
@@ -81,7 +82,7 @@ static void test_pieces(void)
         for (r = 0; r < 4; r++) {
             for (i = 0; i < 4; i++) {
                 if (SHAPES[p+1][r][i].dx != REF[p][r][i][0] ||
-                    SHAPES[p+1][r][i].dy != REF[p][r][i][1]) {
+                    SHAPES[p+1][r][i].dy != (p < 2 ? 3 : 2) - REF[p][r][i][1]) {
                     all_ok = 0;
                 }
             }
@@ -170,7 +171,7 @@ static void test_collision_walls(void)
     CHECK(board_collides(PT_I, ROT_0, 6, 0) == 0, "no collision: I at x=6 fits");
 
     /* I piece at y=-1: cells at dy=1 -> cy=0, in bounds. y=-2: cy=-1, out */
-    CHECK(board_collides(PT_I, ROT_0, 0, -2) == 1, "collision: I at y=-2 hits floor");
+    CHECK(board_collides(PT_I, ROT_0, 0, -3) == 1, "collision: I at y=-3 hits floor");
 
     /* I piece at y=0: cells at dy=1 -> cy=1, in bounds. Should NOT collide. */
     CHECK(board_collides(PT_I, ROT_0, 0, 0) == 0, "no collision: I at y=0 fits");
@@ -191,16 +192,16 @@ static void test_collision_floor_ceil(void)
     board_clear();
 
     /* T at y=38: cells at dy=1 -> cy=39, in bounds. Should NOT collide. */
-    CHECK(board_collides(PT_T, ROT_0, 0, 38) == 0, "no collision: T at y=38 fits");
+    CHECK(board_collides(PT_T, ROT_0, 0, 37) == 0, "no collision: T at y=37 fits");
 
     /* T at y=39: cells at dy=1 -> cy=40, out of bounds */
-    CHECK(board_collides(PT_T, ROT_0, 0, 39) == 1, "collision: T at y=39 hits ceiling");
+    CHECK(board_collides(PT_T, ROT_0, 0, 38) == 1, "collision: T at y=38 hits ceiling");
 
     /* I at y=39: cells at dy=1 -> cy=40, out */
-    CHECK(board_collides(PT_I, ROT_0, 0, 39) == 1, "collision: I at y=39 hits ceiling");
+    CHECK(board_collides(PT_I, ROT_0, 0, 38) == 1, "collision: I at y=38 hits ceiling");
 
     /* I at y=38: cells at dy=1 -> cy=39, in bounds */
-    CHECK(board_collides(PT_I, ROT_0, 0, 38) == 0, "no collision: I at y=38 fits");
+    CHECK(board_collides(PT_I, ROT_0, 0, 37) == 0, "no collision: I at y=37 fits");
 }
 
 /* --- Collision: blocks --- */
@@ -235,7 +236,7 @@ static void test_collision_hidden_rows(void)
     /* Place a piece in a hidden row, then check collision */
     board_place(PT_I, ROT_0, 0, 25);
     CHECK(board_collides(PT_I, ROT_0, 0, 25) == 1, "collision: same hidden-row cell");
-    CHECK(board_cell(1, 26) == PT_I, "board: I placed in hidden row at correct cell");
+    CHECK(board_cell(1, 27) == PT_I, "board: I placed in hidden row at correct cell");
 }
 
 /* --- Collision: pad columns are never written, for every piece, rotation, and legal x --- */
@@ -272,25 +273,25 @@ static void test_row_fill(void)
     CHECK(board_row_fill(0) == 0, "row fill: empty board row 0 is 0");
 
     /* Place an I at (0, 0): fills row 1 (cells at dy=1). Row 0 stays 0. */
-    board_place(PT_I, ROT_0, 0, 0);
+    board_place(PT_I, ROT_0, 0, -1);
     CHECK(board_row_fill(1) == 4, "row fill: I at y=0 fills row 1 to 4");
     CHECK(board_row_fill(0) == 0, "row fill: I at y=0 does not fill row 0");
 
     /* Place another I at (0, 1): cells at dy=1 -> row 2. */
-    board_place(PT_I, ROT_0, 0, 1);
+    board_place(PT_I, ROT_0, 0, 0);
     CHECK(board_row_fill(2) == 4, "row fill: I at y=1 fills row 2 to 4");
 
     /* Fill row 0 completely: place I at (0,-1)? No, y must be >= 0.
      * Instead, place 4 I pieces at different x to fill row 1. */
     board_clear();
-    board_place(PT_I, ROT_0, 0, 0);  /* row 1: cols 0-3 */
-    board_place(PT_I, ROT_0, 4, 0);  /* row 1: cols 4-7 */
+    board_place(PT_I, ROT_0, 0, -1);  /* row 1: cols 0-3 */
+    board_place(PT_I, ROT_0, 4, -1);  /* row 1: cols 4-7 */
     CHECK(board_row_fill(1) == 8, "row fill: two I's fill row 1 to 8");
     CHECK(board_row_full(1) == 0, "row full: 8 is not full");
 
     /* Fill the remaining 2: place O at (8, 0)? O cells at (9,0)(10,0)(9,1)(10,1) — x=10 is out of bounds.
      * Place O at (7, 0): cells at (8,0)(9,0)(8,1)(9,1). Row 0: cols 8,9. Row 1: cols 8,9. */
-    board_place(PT_O, ROT_0, 7, 0);
+    board_place(PT_O, ROT_0, 7, -2);
     CHECK(board_row_fill(1) == 10, "row fill: +O fills row 1 to 10");
     CHECK(board_row_full(1) == 1, "row full: 10 is full");
 }
@@ -498,22 +499,38 @@ static void test_gravity_job10(void)
     }
 }
 
-/* --- B4: soft drop is faster than gravity --- */
+/* --- B4: soft drop: 20x gravity, at most 1 row a frame unless gravity is faster --- */
 static void test_soft_drop(void)
 {
     struct game g;
-    game_init(&g, 1, 1234);
-    g.px = 4; g.py = 30;
-    g.grav_acc = 0;
-    g.lock_timer = 0;
-    g.lowest_y = 30;
+    int i, y, floor_y;
 
-    {
-        int i;
-        for (i = 0; i < 10; i++) game_step(&g, ACT_DOWN, 0);
-        CHECK(g.py <= 20, "soft drop: dropped >=10 rows in 10 frames at job 1");
-        CHECK(g.score > 0, "soft drop: score increased");
-    }
+    game_init(&g, 1, 1234);
+    y = g.py = 30;
+    g.lowest_y = 30;
+    for (i = 0; i < 30; i++) game_step(&g, ACT_DOWN, 0);
+    CHECK(y - g.py == 9, "soft drop: job 1 falls 9 rows in 30 frames (20 x 1/60 a frame)");
+    CHECK(g.score == 9, "soft drop: 1 point a row");
+
+    game_init(&g, 5, 1234);
+    y = g.py = 30;
+    g.lowest_y = 30;
+    for (i = 0; i < 10; i++) game_step(&g, ACT_DOWN, 0);
+    CHECK(y - g.py == 10, "soft drop: job 5 is held to 1 row a frame");
+
+    game_init(&g, 10, 1234);
+    y = g.py = 30;
+    g.lowest_y = 30;
+    for (i = 0; i < 10; i++) game_step(&g, ACT_DOWN, 0);
+    CHECK(y - g.py == 23, "soft drop: job 10 is no slower than its gravity");
+
+    /* Held on the floor for a while, it stores nothing up. */
+    game_init(&g, 5, 1234);
+    floor_y = game_ghost_y(&g);
+    g.py = floor_y;
+    g.lowest_y = floor_y;
+    for (i = 0; i < 20; i++) game_step(&g, ACT_DOWN, 0);
+    CHECK(g.grav_acc < 65536, "soft drop: no rows stored up while resting");
 }
 
 /* --- B4: hard drop locks immediately --- */
@@ -542,7 +559,7 @@ static void test_lock_delay(void)
 {
     struct game g;
     game_init(&g, 1, 1234);
-    g.px = 4; g.py = 0;  /* on the floor */
+    g.px = 4; g.py = game_ghost_y(&g);  /* on the floor */
     g.grav_acc = 0;
 
     /* First frame on the floor: lock_timer should be set to LOCK_FRAMES */
@@ -565,7 +582,7 @@ static void test_lock_resets(void)
 {
     struct game g;
     game_init(&g, 1, 1234);
-    g.px = 4; g.py = 0;
+    g.px = 4; g.py = game_ghost_y(&g);
     g.grav_acc = 0;
     g.lock_timer = LOCK_FRAMES;
     g.lock_resets = 0;
@@ -937,7 +954,7 @@ static void test_tspin_single(void)
     /* 3 corners: (3,5), (5,5) already in row 5. Need (3,7). */
     board_set_cell(3, 7, PT_I);
 
-    setup_lock(&g, PT_T, ROT_0, 3, 5, 0, 0, 1, -1, 0, 1);
+    setup_lock(&g, PT_T, ROT_2, 3, 5, 0, 0, 1, -1, 0, 1);
     game_lock(&g);
 
     CHECK(g.tspin == 1, "tspin single: T-spin detected");
@@ -1017,7 +1034,7 @@ static void test_b2b_tspin_single(void)
     /* Second: T-spin single (difficult) — should maintain B2B */
     fill_row_except(5, 4);
     board_set_cell(3, 7, PT_I);
-    setup_lock(&g, PT_T, ROT_0, 3, 5, g.score, g.lines, g.job, -1, g.b2b, 1);
+    setup_lock(&g, PT_T, ROT_2, 3, 5, g.score, g.lines, g.job, -1, g.b2b, 1);
     game_lock(&g);
     /* T-spin single B2B: 1200 * 1 = 1200. Total: 800 + 1200 = 2000. */
     CHECK(g.b2b == 1, "b2b tspin: maintained after T-spin single");
@@ -1072,7 +1089,7 @@ static void test_overtime_lock(void)
 {
     struct game g;
     board_clear();
-    game_init(&g, 11, 1234);
+    game_init(&g, 1, 1234);
 
     g.job = 11; g.lines = 110;
     g.lock_frames = lock_delay_for(&g);
@@ -1258,12 +1275,181 @@ static void test_ghost_y(void)
     }
 }
 
+/* --- The PRNG visits every nonzero state, and the bags do not repeat --- */
+static void test_rng_period(void)
+{
+    unsigned short st = 1;
+    uint32_t n = 0;
+    unsigned char first[7], bag[7];
+    int i, k, same = 0;
+
+    do {
+        xorshift16(&st);
+        n++;
+    } while (st != 1 && n < 70000uL);
+    CHECK(n == 65535uL, "xorshift: period is 65,535");
+
+    st = 12345;
+    bag_init(&st, first);
+    for (k = 0; k < 12; k++) {
+        int eq = 1;
+        bag_init(&st, bag);
+        for (i = 0; i < 7; i++) if (bag[i] != first[i]) eq = 0;
+        same += eq;
+    }
+    CHECK(same == 0, "bags: the first bag does not come round again in the next 12");
+}
+
+/* --- The spawn shapes as they stand on the board, y up: the point and the nubs are on top --- */
+static void test_spawn_shape_up(void)
+{
+    board_clear();
+    board_place(PT_T, ROT_0, 0, 0);
+    CHECK(board_row_fill(1) == 3 && board_row_fill(2) == 1 && board_cell(1, 2) == PT_T, "spawn T: flat side down, point up");
+    board_clear();
+    board_place(PT_J, ROT_0, 0, 0);
+    CHECK(board_row_fill(1) == 3 && board_cell(0, 2) == PT_J, "spawn J: nub top-left");
+    board_clear();
+    board_place(PT_L, ROT_0, 0, 0);
+    CHECK(board_row_fill(1) == 3 && board_cell(2, 2) == PT_L, "spawn L: nub top-right");
+}
+
+/* --- Left/right: a press moves once, a hold repeats after DAS every ARR, a tap in one frame counts --- */
+static void test_das_arr(void)
+{
+    struct game g;
+    int i, x;
+
+    game_init(&g, 1, 1234);
+    g.type = PT_O;
+    x = g.px;
+    game_step(&g, ACT_LEFT, ACT_LEFT);
+    CHECK(g.px == x - 1, "das: the press moves one column");
+    for (i = 1; i < (int)DAS_FRAMES; i++) game_step(&g, ACT_LEFT, 0);
+    CHECK(g.px == x - 1, "das: no repeat before DAS_FRAMES");
+    game_step(&g, ACT_LEFT, 0);
+    CHECK(g.px == x - 2, "das: the first repeat at DAS_FRAMES");
+    for (i = 0; i < (int)ARR_FRAMES; i++) game_step(&g, ACT_LEFT, 0);
+    CHECK(g.px == x - 3, "arr: the next repeat ARR_FRAMES later");
+
+    game_init(&g, 1, 1234);
+    x = g.px;
+    game_step(&g, 0, ACT_RIGHT);
+    CHECK(g.px == x + 1, "das: a tap inside one frame moves");
+
+    game_step(&g, ACT_RIGHT, ACT_RIGHT);
+    game_step(&g, ACT_RIGHT | ACT_LEFT, ACT_LEFT);
+    CHECK(g.px == x + 1 && g.das_dir == -1, "das: the last direction pressed wins");
+
+    /* The charge carries across a spawn. */
+    game_init(&g, 1, 1234);
+    game_step(&g, ACT_RIGHT, ACT_RIGHT);
+    for (i = 0; i < 8; i++) game_step(&g, ACT_RIGHT, 0);
+    game_step(&g, ACT_RIGHT, ACT_HARD);
+    x = g.px;
+    game_step(&g, ACT_RIGHT, 0);
+    CHECK(g.px == x + 1, "das: the charge carries across a spawn");
+}
+
+/* --- A piece that slides off a ledge falls; it does not lock in the air --- */
+static void test_no_lock_in_air(void)
+{
+    struct game g;
+    int i, locked = 0;
+
+    game_init(&g, 1, 1234);
+    for (i = 0; i < 5; i++) board_set_cell(i, 9, PT_I);
+    g.type = PT_O;
+    g.px = 2;
+    g.py = game_ghost_y(&g);
+    g.lowest_y = g.py;
+    game_step(&g, 0, 0);
+    CHECK(g.lock_timer > 0, "ledge: the lock delay starts on the ledge");
+    game_shift(&g, 1);
+    game_shift(&g, 1);
+    for (i = 0; i < 50; i++) {
+        game_step(&g, 0, 0);
+        if (g.events & EV_LOCK) locked = 1;
+    }
+    CHECK(!locked, "ledge: off it, the piece does not lock in the air");
+
+    /* With its resets used up, the next contact locks at once. */
+    game_init(&g, 1, 1234);
+    g.py = game_ghost_y(&g);
+    g.lowest_y = g.py;
+    g.lock_resets = LOCK_MAX_RESETS;
+    game_step(&g, 0, 0);
+    CHECK(g.events & EV_LOCK, "ledge: after 15 resets a contact locks without delay");
+}
+
+/* --- A T-spin with no lines scores, ends the combo, and leaves back-to-back alone --- */
+static void test_tspin_zero(void)
+{
+    struct game g;
+    game_init(&g, 1, 1234);
+    board_set_cell(3, 5, PT_I);
+    board_set_cell(5, 5, PT_I);
+    board_set_cell(3, 7, PT_I);
+    setup_lock(&g, PT_T, ROT_2, 3, 5, 0, 0, 1, 2, 1, 1);
+    game_lock(&g);
+    CHECK(g.score == 400, "tspin zero: 400, no combo points");
+    CHECK(g.combo == -1, "tspin zero: the combo ends");
+    CHECK(g.b2b == 1, "tspin zero: back-to-back stays");
+    CHECK((g.events & EV_TSPIN) && !(g.events & EV_CLEAR), "tspin zero: T-spin event, no clear event");
+}
+
+/* --- Jobs from a later start; a very long overtime --- */
+static void test_job_start_and_long(void)
+{
+    struct game g;
+    int i;
+
+    game_init(&g, 5, 1234);
+    for (i = 0; i < 10; i++) {
+        board_clear();
+        fill_row_except(0, 0);
+        setup_lock(&g, PT_I, ROT_R, -2, 0, 0, i, 5, -1, 0, 0);
+        game_lock(&g);
+    }
+    CHECK(g.job == 6, "job: started at 5, the next after 10 lines");
+
+    game_init(&g, 1, 1234);
+    board_clear();
+    fill_row_except(0, 0);
+    setup_lock(&g, PT_I, ROT_R, -2, 0, 0, 2549, 255, -1, 0, 0);
+    game_lock(&g);
+    CHECK(g.job == 256 && g.lines == 2550, "job: counts on past 255");
+
+    board_clear();
+    fill_row_except(0, 0);
+    setup_lock(&g, PT_I, ROT_R, -2, 0, 0, 9999, 1000, -1, 0, 0);
+    game_lock(&g);
+    CHECK(g.lines == 9999, "lines: stop at 9,999");
+}
+
+/* --- What the screen reads of a lock: the piece's place and the rows cleared --- */
+static void test_lock_report(void)
+{
+    struct game g;
+    game_init(&g, 1, 1234);
+    fill_row_except(1, 0);
+    fill_row_except(3, 0);
+    setup_lock(&g, PT_I, ROT_R, -2, 0, 0, 0, 1, -1, 0, 0);
+    game_lock(&g);
+    CHECK(g.clear_count == 2 && g.clear_rows[0] == 1 && g.clear_rows[1] == 3, "lock report: the rows cleared, bottom up");
+    CHECK(g.lock_type == PT_I && g.lock_rot == ROT_R && g.lock_px == -2 && g.lock_py == 0, "lock report: the piece and its place");
+
+    game_init(&g, 1, 1234);
+    game_hold(&g);
+    CHECK(g.events & EV_SPAWN, "hold: the first hold says the queue moved");
+}
+
 /* The -T replay's golden: the exact 120-frame script from src/stax.c, seed 12345, job 1. The final score
  * and the board's cell-sum are measured and pinned here (the run is deterministic: one engine step per script
  * frame, no catch-up, no real time). The script feeds the press on its named frame and releases the held move
  * the next frame, exactly as src/stax.c does.
  *
- *   score 147, sum 84, still playing (state 0) after 120 frames. */
+ * Still playing (state 0) after 120 frames. */
 enum { GT_NONE = 0, GT_RIGHT, GT_LEFT, GT_HARD, GT_DOWN, GT_ROT };
 #define GT_MAXFRAME 120
 #define GT_SEED     12345u
@@ -1344,8 +1530,8 @@ static void test_replay_t(void)
 
     printf("  -T measured: score %lu sum %lu\n", (unsigned long)g.score, gt_board_sum());
     CHECK(g.state == 0, "-T: still playing after 120 frames");
-    CHECK((unsigned long)g.score == 181, "-T: final score is the golden (181)");
-    CHECK(gt_board_sum() == 100, "-T: board cell-sum is the golden (100)");
+    CHECK((unsigned long)g.score == 212, "-T: final score is the golden (212)");
+    CHECK(gt_board_sum() == 96, "-T: board cell-sum is the golden (96)");
 }
 
 int main(void)
@@ -1411,6 +1597,13 @@ int main(void)
     test_board_is_empty();
     test_ghost_y();
     test_replay();
+    test_rng_period();
+    test_spawn_shape_up();
+    test_das_arr();
+    test_no_lock_in_air();
+    test_tspin_zero();
+    test_job_start_and_long();
+    test_lock_report();
     test_replay_t();
 
     printf("staxtest: %d passed, %d failed\n", passed, failed);
