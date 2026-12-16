@@ -1,12 +1,11 @@
-/* screen.c: the video foundation for B2.
+/* screen.c: the video foundation — surfaces, the double buffer, the frame's draw list, the flip, and the
+ * full-resolution sprite entries.
  *
- * Surfaces: Screen A and B (640x480 RGB444), the UI sheet (640x180 RGB444), the font (256x16 I8), and the
- * sprite images (64x64 I8, holding the 4096-byte sprite data). Loaded from the card's file system by
- * vid_fload. The layer is VLT_DIRECT640 on layer 0, reading Screen A.
- *
- * For B2 the play screen is static: screen_play_static draws the header, panels, well and footer to Screen A,
- * screen_flip waits for the vertical blank. From B6 on the frame loop will draw to the back surface and flip
- * via vid_layer; the two screens and the front flag are in place for that.
+ * Surfaces: Screen A and B (640x480 RGB444), the UI sheet (640xSHEET_H RGB444), the font (256x16 I8), and the
+ * sprite images (I4, 4096 bytes: sixteen 16x16 4-bit images on 256-byte boundaries). Loaded by vid_fload.
+ * Layer 0 is VLT_DIRECT640, reading the front surface; the back is the other. Every draw command is sent to
+ * the back and kept in the frame's list; the flip names the back, waits for the blank, and replays the list
+ * on the new back. The piece and ghost are full-resolution sprites (VDF_FULL), depth 3, in front of layer 0.
  *
  * MIT licence: see TRADEMARKS.md. */
 #include <stdio.h>
@@ -16,13 +15,30 @@
 #include "screen.h"
 #include "sheet.h"
 
+/* The UI's RGB444 colours (the spec's, 12 bits). */
 #define C_PANEL   0x111u
 #define C_WELL    0x211u
-#define C_GRIDL   0x322u
 #define C_LINE    0x443u
 #define C_LABEL   0x998u
 #define C_TEXT    0xEDDu
 #define C_ACCENT  0xC50u
+
+/* The seven pieces' sprite palette groups, 16 colours each, one 16-colour block in the program's palette
+ * per piece. Entry 0 of each block is transparent; 1-7 are the block's colours in the sprite image's index
+ * order (highlight, upper face, lower face, shade, light, dark, white). Built from the same values
+ * tools/mkuisheet.py uses (block_cells' traversal). The ghost image's index 1 (its dotted edge) reads the
+ * group's highlight. */
+static const uint16_t PAL_GROUPS[7][16] = {
+    { 0x000, 0x6EF, 0x4DE, 0x1BC, 0x19A, 0x8EF, 0x177, 0xFFF, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000 },
+    { 0x000, 0xFD5, 0xFC3, 0xF90, 0xC70, 0xFE8, 0x950, 0xFFF, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000 },
+    { 0x000, 0xC8F, 0xB6F, 0x93D, 0x72A, 0xD9F, 0x517, 0xFFF, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000 },
+    { 0x000, 0x8F8, 0x6E6, 0x3B3, 0x293, 0xAF9, 0x162, 0xFFF, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000 },
+    { 0x000, 0xF86, 0xF64, 0xE31, 0xB31, 0xF98, 0x821, 0xFFF, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000 },
+    { 0x000, 0x8AF, 0x68F, 0x35E, 0x24B, 0xABF, 0x128, 0xFFF, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000 },
+    { 0x000, 0xF94, 0xE72, 0xB40, 0x930, 0xFA6, 0x620, 0xFFF, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000 },
+};
+/* The palette offset of a piece's (type 1-7) 16-colour block. */
+#define PAL_OF(type)  ((unsigned)((type) - 1) * 16u)
 
 static void fatal(const char *what)
 {
@@ -32,51 +48,40 @@ static void fatal(const char *what)
     os_exit(1);
 }
 
-static unsigned fill(unsigned surf, unsigned x, unsigned y, unsigned w, unsigned h, unsigned px)
+/* The surface the layer shows, and the one drawn to. */
+unsigned screen_front_surf(const struct screen *s)
 {
-    return vid_fill(surf, x, y, w, h, px);
+    return s->front ? s->scr_b : s->scr_a;
 }
 
-static unsigned copy(unsigned src, unsigned sx, unsigned sy,
-                     unsigned dst, unsigned dx, unsigned dy, unsigned w, unsigned h)
+unsigned screen_back_surf(const struct screen *s)
 {
-    unsigned char a[16];
-    *(unsigned *)(a + 0) = src;
-    *(unsigned *)(a + 2) = sx;
-    *(unsigned *)(a + 4) = sy;
-    *(unsigned *)(a + 6) = dst;
-    *(unsigned *)(a + 8) = dx;
-    *(unsigned *)(a + 10) = dy;
-    *(unsigned *)(a + 12) = w;
-    *(unsigned *)(a + 14) = h;
-    return vid_draw(VOP_COPY, a, 16);
+    return s->front ? s->scr_a : s->scr_b;
 }
 
-static unsigned text(unsigned surf, unsigned x, unsigned y,
-                     unsigned font_surf, unsigned fg, const char *str)
+static unsigned load_file(unsigned surf, const char *path)
 {
-    unsigned n = (unsigned)strlen(str);
-    unsigned char a[64];
-    if (n > 48) n = 48;
-    *(unsigned *)(a + 0) = surf;
-    *(unsigned *)(a + 2) = x;
-    *(unsigned *)(a + 4) = y;
-    *(unsigned *)(a + 6) = font_surf;
-    a[8] = 16;   /* font height in pixels */
-    a[9] = 1;    /* font width in units of 8 px */
-    *(unsigned *)(a + 10) = fg;
-    *(unsigned *)(a + 12) = 0;
-    a[14] = (unsigned char)n;
-    memcpy(a + 15, str, n);
-    return vid_draw(VOP_TEXT, a, 15 + n);
+    unsigned e, fh;
+    unsigned long n;
+
+    e = fs_open(path, FSO_READ, &fh);
+    if (e) { fatal("no asset"); return e; }
+    e = vid_fload(surf, fh, 0, 0, &n);
+    fs_close(fh);
+    if (e) fatal("asset load");
+    return e;
 }
+
+/* The 256-entry program palette, built once in screen_init. Static (BSS): 512 bytes is far over the 65816
+ * back end's 255-byte stack-frame limit, so it cannot be a local. */
+static uint16_t g_pal[256];
 
 unsigned screen_init(struct screen *s)
 {
     struct vid_info vi;
     struct vid_surface vs;
-    unsigned e, fh;
-    unsigned long n;
+    unsigned e;
+    unsigned i;
 
     vi.len = sizeof vi;
     e = vid_info(&vi);
@@ -115,24 +120,31 @@ unsigned screen_init(struct screen *s)
     e = vid_alloc(&vs, &s->sprimg);
     if (e) fatal("no room for sprites");
 
-    e = fs_open("SYSTEM:STAX.UI", FSO_READ, &fh);
-    if (e) fatal("no STAX.UI");
-    e = vid_fload(s->sheet, fh, 0, 0, &n);
-    fs_close(fh);
-    if (e) fatal("sheet load");
+    vs.len = sizeof vs;
+    vs.width = WELL_W; vs.height = WELL_H;
+    vs.format = VFMT_RGB444; vs.flags = VSF_CLEAR;
+    e = vid_alloc(&vs, &s->well);
+    if (e) fatal("no room for the well bitmap");
 
-    e = fs_open("SYSTEM:STAX.FNT", FSO_READ, &fh);
-    if (e) fatal("no STAX.FNT");
-    e = vid_fload(s->font, fh, 0, 0, &n);
-    fs_close(fh);
-    if (e) fatal("font load");
+    e = load_file(s->sheet, "SYSTEM:STAX.UI");
+    if (e) return e;
+    e = load_file(s->font, "SYSTEM:STAX.FNT");
+    if (e) return e;
+    e = load_file(s->sprimg, "SYSTEM:STAX.SPR");
+    if (e) return e;
 
-    e = fs_open("SYSTEM:STAX.SPR", FSO_READ, &fh);
-    if (e) fatal("no STAX.SPR");
-    e = vid_fload(s->sprimg, fh, 0, 0, &n);
-    fs_close(fh);
-    if (e) fatal("sprite load");
+    /* The program's palette: the seven pieces' 16-colour blocks, one block per piece, transparent leading. */
+    for (i = 0; i < 256; i++)
+        g_pal[i] = 0x0000;
+    for (i = 0; i < 7; i++) {
+        unsigned j;
+        for (j = 0; j < 16; j++)
+            g_pal[i * 16 + j] = PAL_GROUPS[i][j];
+    }
+    e = vid_palset(0, 256, g_pal);
+    if (e) fatal("palette");
 
+    /* Layer 0: the front surface, a direct 640. */
     {
         struct vid_layer vl;
         vl.len = sizeof vl;
@@ -149,10 +161,12 @@ unsigned screen_init(struct screen *s)
         if (e) fatal("layer setup");
     }
 
+    /* The display: sprites on, full resolution, the image surface named. VDW_SPRIMG must be set, or the card
+     * draws no sprite (the call still returns 0). */
     {
         struct vid_display vd;
         vd.len = sizeof vd;
-        vd.which = VDW_SPRITES;
+        vd.which = VDW_SPRITES | VDW_SPRIMG;
         vd.flags = VDF_SPRITES | VDF_FULL;
         vd.border = 0;
         vd.sprimg = s->sprimg;
@@ -163,129 +177,172 @@ unsigned screen_init(struct screen *s)
     return 0;
 }
 
-unsigned screen_draw(struct screen *s, unsigned op, const void *args, unsigned arglen)
+/* Send one draw command to the back, its destination rewritten to the back, and keep it in the list. */
+static unsigned send_back(struct screen *s, unsigned op, unsigned char *a, unsigned arglen)
 {
-    unsigned char a[64];
-    unsigned i;
-    if (arglen > sizeof a) return E_BADARG;
-    memcpy(a, args, arglen);
+    unsigned back = screen_back_surf(s);
     if (op == VOP_FILL || op == VOP_TEXT) {
-        *(unsigned *)(a + 0) = s->scr_a;
+        *(unsigned *)(a + 0) = back;
     } else if (op == VOP_COPY) {
-        *(unsigned *)(a + 6) = s->scr_a;
+        *(unsigned *)(a + 6) = back;
     }
-    i = vid_draw(op, a, arglen);
-    return i;
+    return vid_draw(op, a, arglen);
 }
 
-/* For B2 the screen is static: the flip is only a vsync. The real double-buffer flip (vid_layer naming the
- * other surface) is deferred to B6, where dynamic drawing needs it. The emulator's vid_layer MAP change
- * does not take effect reliably, so the flip is a no-op until that is resolved. */
+unsigned screen_draw(struct screen *s, unsigned op, const void *args, unsigned arglen)
+{
+    struct draw_cmd *c;
+    unsigned e;
+    unsigned char a[LIST_ARGMAX];
+
+    if (arglen > LIST_ARGMAX) return E_BADARG;
+    if (s->list_len >= LIST_MAX) return E_FULL;
+
+    memcpy(a, args, arglen);
+    e = send_back(s, op, a, arglen);
+    if (e) return e;
+
+    c = &s->list[s->list_len];
+    c->op = op;
+    c->arglen = arglen;
+    memcpy(c->args, a, arglen);
+    s->list_len++;
+    return 0;
+}
+
+/* A one-shot VOP_COPY to named surfaces, not kept in the list (it updates the well's bitmap, which is not this
+ * frame's picture, so it is not replayed). The source and destination must be the same format (RGB444). */
+unsigned screen_copy_raw(struct screen *s, unsigned src, unsigned sx, unsigned sy,
+                         unsigned dst, unsigned dx, unsigned dy, unsigned w, unsigned h)
+{
+    unsigned char a[16];
+    *(unsigned *)(a + 0) = src;
+    *(unsigned *)(a + 2) = sx;
+    *(unsigned *)(a + 4) = sy;
+    *(unsigned *)(a + 6) = dst;
+    *(unsigned *)(a + 8) = dx;
+    *(unsigned *)(a + 10) = dy;
+    *(unsigned *)(a + 12) = w;
+    *(unsigned *)(a + 14) = h;
+    (void)s;
+    return vid_draw(VOP_COPY, a, 16);
+}
+
+/* Replay the frame's list on the named surface (both buffers converge after the flip). */
+static unsigned replay(struct screen *s, unsigned surf)
+{
+    unsigned i, e = 0;
+    for (i = 0; i < s->list_len; i++) {
+        struct draw_cmd *c = &s->list[i];
+        unsigned char a[LIST_ARGMAX];
+        memcpy(a, c->args, c->arglen);
+        if (c->op == VOP_FILL || c->op == VOP_TEXT) {
+            *(unsigned *)(a + 0) = surf;
+        } else if (c->op == VOP_COPY) {
+            *(unsigned *)(a + 6) = surf;
+        }
+        e = vid_draw(c->op, a, c->arglen);
+        if (e) break;
+    }
+    return e;
+}
+
 unsigned screen_flip(struct screen *s)
 {
     unsigned e;
+
+    if (s->list_len == 0) {
+        /* nothing drawn: no flip, only the blank (the spec's rule). */
+        e = vid_vsync();
+        s->last_vsync = tm_ms();
+        return e;
+    }
+
+    /* Name the back, effective at the next vertical blank. */
+    {
+        struct vid_layer vl;
+        vl.len = sizeof vl;
+        vl.layer = 0;
+        vl.which = VLW_MAP;
+        vl.flags = VLF_ON;
+        vl.config = VLT_DIRECT640;
+        vl.map = screen_back_surf(s);
+        vl.tile = 0;
+        vl.hscroll = 0;
+        vl.vscroll = 0;
+        vl.palofs = 0;
+        e = vid_layer(&vl);
+        if (e) return e;
+    }
+
     e = vid_vsync();
+    s->last_vsync = tm_ms();   /* the catch-up's clock origin: the elapsed time runs from this blank */
+    if (e) return e;
+
+    /* Both buffers show the same picture: replay on the surface just uncovered (the new back). */
+    s->front ^= 1;
+    e = replay(s, screen_back_surf(s));
     s->list_len = 0;
     return e;
 }
 
-static unsigned draw_panel(unsigned surf,
-                           unsigned x0, unsigned y0, unsigned x1, unsigned y1,
-                           unsigned font_surf, const char *label)
+void screen_sprite(struct screen *s, unsigned n, unsigned image, unsigned x, unsigned y,
+                   unsigned depth, unsigned palofs)
 {
-    unsigned w = x1 - x0 + 1, h = y1 - y0 + 1;
-    unsigned e;
+    uint8_t e[8];
 
-    e = fill(surf, x0, y0, w, h, C_PANEL);
-    if (e) return e;
-    e = fill(surf, x0, y0, w, 1, C_LINE);
-    if (e) return e;
-    e = fill(surf, x0, y1, w, 1, C_LINE);
-    if (e) return e;
-    e = fill(surf, x0, y0, 1, h, C_LINE);
-    if (e) return e;
-    e = fill(surf, x1, y0, 1, h, C_LINE);
-    if (e) return e;
-    if (label) {
-        unsigned lw = (unsigned)strlen(label) * 8;
-        unsigned lx = x0 + 16;
-        e = fill(surf, lx - 4, y0, lw + 8, 14, C_PANEL);
-        if (e) return e;
-        e = text(surf, lx, y0, font_surf, C_ACCENT, label);
-        if (e) return e;
-    }
-    return 0;
+    /* The card's 8-byte entry, little-endian (oo-2 hw/design.md, the sprite entry):
+     *   bytes 0-1  the image's offset into SPRIMG, in 256-byte units (4 bits a pixel: bit 15 clear)
+     *   bytes 2-3  X, 10 bits: byte 2 = x & 0xFF, byte 3 = 0x80 | ((x >> 8) & 3) (bit 7 = FULL, set while
+     *               SPRCTL's FULL is on; the high 2 bits of X in bits 1-0)
+     *   bytes 4-5  Y, 10 bits: byte 4 = y & 0xFF, byte 5 = (y >> 8) & 3
+     *   byte 6     bits 0-1 flip (0), bits 2-3 depth (0 hides), bits 4-7 collision groups (0)
+     *   byte 7     bits 0-3 the palette offset; bits 4-5 the width; bits 6-7 the height. A 16x16 sprite is
+     *               size code 1 for both, so bits 4-5 = 1 and bits 6-7 = 1 -> 0x50. */
+    e[0] = (uint8_t)image;
+    e[1] = 0;
+    e[2] = (uint8_t)(x & 0xFFu);
+    e[3] = (uint8_t)(0x80u | ((x >> 8) & 0x3u));
+    e[4] = (uint8_t)(y & 0xFFu);
+    e[5] = (uint8_t)((y >> 8) & 0x3u);
+    e[6] = (uint8_t)((depth & 0x3u) << 2);
+    e[7] = (uint8_t)((palofs & 0x0Fu) | 0x50u);
+
+    (void)vid_sprites(n, 1, e);
+    (void)s;
 }
 
-unsigned screen_play_static(struct screen *s)
+/* One 8-pixel half of the font: `chars` (n of them) at (x, y), through the draw list. */
+static unsigned text_half(struct screen *s, unsigned x, unsigned y,
+                          unsigned fg, const uint8_t *chars, unsigned n)
 {
-    unsigned back = s->scr_a;
-    unsigned e, c, r;
+    unsigned char a[45];   /* 15 header bytes + n (n up to 30, the clamp in screen_text) */
+    *(unsigned *)(a + 0) = 0;                    /* the destination, set by screen_draw to the back */
+    *(unsigned *)(a + 2) = x;
+    *(unsigned *)(a + 4) = y;
+    *(unsigned *)(a + 6) = s->font;
+    a[8] = 16;                                  /* the font's height, in pixels */
+    a[9] = 0;                                   /* flags: the background is transparent (not the console's) */
+    *(unsigned *)(a + 10) = fg;
+    *(unsigned *)(a + 12) = 0;
+    a[14] = (unsigned char)n;
+    memcpy(a + 15, chars, n);
+    return screen_draw(s, VOP_TEXT, a, 15 + n);
+}
 
-    e = fill(back, 0, 0, 640, 480, C_PANEL);
-    if (e) return e;
+unsigned screen_text(struct screen *s, unsigned x, unsigned y, unsigned fg, const char *str)
+{
+    unsigned n = (unsigned)strlen(str);
+    unsigned i;
+    uint8_t right[64];
+    unsigned e;
 
-    /* Header: y 0-31 */
-    e = fill(back, 0, 0, 640, 32, C_PANEL);
-    if (e) return e;
-    e = fill(back, 0, 31, 640, 1, C_LINE);
-    if (e) return e;
-    e = copy(s->sheet, PLATE24_X, PLATE24_Y, back, 16, 4, PLATE24_W, PLATE24_H);
-    if (e) return e;
-    e = copy(s->sheet, NAME_X, NAME_Y, back, 16 + PLATE24_W + 10, 9, NAME_W, NAME_H);
-    if (e) return e;
-    e = text(back, 520, 9, s->font, C_LABEL, "HI");
-    if (e) return e;
-    e = text(back, 544, 9, s->font, C_ACCENT, "00000000");
-    if (e) return e;
-
-    /* HOLD panel: (32,80)-(207,159) */
-    e = draw_panel(back, 32, 80, 207, 159, s->font, "HOLD");
-    if (e) return e;
-
-    /* SHIFT panel: (32,176)-(207,367) */
-    e = draw_panel(back, 32, 176, 207, 367, s->font, "SHIFT");
-    if (e) return e;
-    e = text(back, 48, 208, s->font, C_LABEL, "OUTPUT");
-    if (e) return e;
-    e = text(back, 48, 228, s->font, C_TEXT, "00000000");
-    if (e) return e;
-    e = text(back, 48, 264, s->font, C_LABEL, "JOB");
-    if (e) return e;
-    e = text(back, 48, 284, s->font, C_ACCENT, "01");
-    if (e) return e;
-    e = text(back, 48, 320, s->font, C_LABEL, "LAYERS");
-    if (e) return e;
-    e = text(back, 48, 340, s->font, C_TEXT, "000");
-    if (e) return e;
-
-    /* NEXT panel: (432,80)-(607,351) */
-    e = draw_panel(back, 432, 80, 607, 351, s->font, "NEXT");
-    if (e) return e;
-
-    /* Well: frame (224,64)-(415,431) */
-    e = fill(back, 224, 64, 192, 368, C_WELL);
-    if (e) return e;
-    /* Sliver row: y 80-95 */
-    for (c = 0; c < 10; c++) {
-        e = fill(back, 240 + c * 16, 80, 16, 16, C_PANEL);
-        if (e) return e;
+    if (n > 30) n = 30;
+    for (i = 0; i < n; i++) {
+        right[i] = (uint8_t)(str[i] + 128);     /* the right half of each glyph */
     }
-    /* Grid dots: bottom-right pixel of each cell */
-    for (r = 0; r < 20; r++) {
-        for (c = 0; c < 10; c++) {
-            e = fill(back, 240 + c * 16 + 15, 96 + r * 16 + 15, 1, 1, C_GRIDL);
-            if (e) return e;
-        }
-    }
-
-    /* Footer: y 448-479 */
-    e = fill(back, 0, 448, 640, 32, C_PANEL);
+    /* Left half at x, right half at x+8, so each 16-pixel glyph is whole. */
+    e = text_half(s, x, y, fg, (const uint8_t *)str, n);
     if (e) return e;
-    e = fill(back, 0, 448, 640, 1, C_LINE);
-    if (e) return e;
-    e = text(back, 160, 457, s->font, C_LABEL, "ESC PAUSE   C HOLD   SPACE DROP");
-    if (e) return e;
-
-    return 0;
+    return text_half(s, x + 8, y, fg, right, n);
 }

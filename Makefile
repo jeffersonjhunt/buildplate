@@ -10,7 +10,7 @@
 OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and README.txt; docs/BUILD.md)
 
 NAME   := STAX
-SRC    := src/stax.c src/engine.c src/input.c render/screen.c \
+SRC    := src/stax.c src/engine.c src/input.c render/screen.c render/draw.c \
           engine/pieces.c engine/rng.c engine/board.c engine/srs.c engine/game.c
 CFLAGS := -t oodos -O --warnings-as-errors -I. -Isrc -Irender
 B      := build
@@ -30,6 +30,11 @@ all: $(B)/$(NAME).816
 $(B)/$(NAME).816: $(SRC) | $(B)
 	$(OO2SDK)/bin/cl65 $(CFLAGS) -m $(B)/$(NAME).map -Ln $(B)/$(NAME).lbl -o $@ $(SRC) os.lib
 
+# STAX-T: the same sources built with -DSTAX_T, so its main always runs the -T replay. The emulator's usb/--run
+# do not pass a command line to proc_args, so the -T is selected by which binary runs, not by an argument.
+$(B)/STAX-T.816: $(SRC) | $(B)
+	$(OO2SDK)/bin/cl65 $(CFLAGS) -DSTAX_T -m $(B)/STAX-T.map -Ln $(B)/STAX-T.lbl -o $@ $(SRC) os.lib
+
 card: $(B)/$(NAME).img
 
 # STAXTEST on the card: cl65 build, no os.lib needed (no OODOS calls, printf is in the runtime).
@@ -43,8 +48,9 @@ $(B)/staxtest: $(STAXTEST_SRC) | $(B)
 staxtest: $(B)/staxtest
 	$(B)/staxtest
 
-$(B)/$(NAME).img: $(B)/$(NAME).816 $(B)/STAXTEST.816 $(B)/$(NAME).UI $(B)/$(NAME).FNT $(B)/$(NAME).SPR
+$(B)/$(NAME).img: $(B)/$(NAME).816 $(B)/STAX-T.816 $(B)/STAXTEST.816 $(B)/$(NAME).UI $(B)/$(NAME).FNT $(B)/$(NAME).SPR
 	$(OO2SDK)/bin/oo2-mkcard --command $(NAME)=$(B)/$(NAME).816 \
+		--command STAX-T=$(B)/STAX-T.816 \
 		--command STAXTEST=$(B)/STAXTEST.816 \
 		--put $(NAME).UI=$(B)/$(NAME).UI \
 		--put $(NAME).FNT=$(B)/$(NAME).FNT \
