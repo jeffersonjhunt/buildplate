@@ -44,19 +44,19 @@
 
 /* OO-2 plate, 48 px (title) */
 #define PLATE48_X  0u
-#define PLATE48_Y  64u
+#define PLATE48_Y  80u
 #define PLATE48_W  48u
 #define PLATE48_H  48u
 
 /* ONE OFF at 3x (title) */
 #define TITLE_ONEOFF_X  56u
-#define TITLE_ONEOFF_Y  64u
+#define TITLE_ONEOFF_Y  76u
 #define TITLE_ONEOFF_W  168u
 #define TITLE_ONEOFF_H  21u
 
 /* STAX at 8x with shadow (title) */
 #define TITLE_STAX_X  56u
-#define TITLE_STAX_Y  96u
+#define TITLE_STAX_Y  100u
 #define TITLE_STAX_W  256u
 #define TITLE_STAX_H  56u
 
