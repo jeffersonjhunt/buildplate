@@ -5,7 +5,8 @@
  * jammed or ended, it is started again once, and if that fails too the job goes on in silence.
  *
  * The effects are the card's sound bank, STAX.SFX (tools/mkbank.py says what is in it), loaded once. The card hands
- * out the voices; a song has both SIDs, so an effect is always the ES5503's.
+ * out the voices; a song has both SIDs, so an effect is always the ES5503's. One of its voices is quiet beside a song,
+ * so an effect takes two, one in each ear, and the songs are kept at half of what the card could give them.
  *
  * MIT licence: see TRADEMARKS.md. */
 #include <string.h>
@@ -109,18 +110,21 @@ void sound_effect(unsigned sfx)
 void sound_frame(void)
 {
     unsigned char a[7];
-    unsigned sfx = asked;
+    unsigned sfx = asked, ear, heard = 0;
 
     asked = NONE;
     if (sfx == NONE || !have_bank) return;
     a[0] = (unsigned char)sfx;
     a[1] = 255;                         /* the volume */
-    a[2] = 128;                         /* the centre */
     a[3] = priority[sfx];
     a[4] = a[5] = 0;                    /* its own pitch */
     a[6] = 2;                           /* on the ES5503 */
-    if (snd_cmd(SOP_PLAY, a, sizeof a, 0, 0)) sound_refused++;
-    else sound_effects[sfx]++;
+    for (ear = 0; ear < 2; ear++) {
+        a[2] = ear ? 255 : 0;           /* hard right, hard left: in the middle a voice gives each ear half */
+        if (snd_cmd(SOP_PLAY, a, sizeof a, 0, 0) == 0) heard = 1;
+    }
+    if (heard) sound_effects[sfx]++;
+    else sound_refused++;
 }
 
 /* Play a tune: its start song, its own clock, until stopped, no fade. */
@@ -156,7 +160,7 @@ void sound_volume(unsigned vol)
     unsigned char a[2];
     if (!have_card) return;
     a[0] = 0;                           /* the mix's source 0: the tunes */
-    a[1] = (unsigned char)(vol * 51 / 2);
+    a[1] = (unsigned char)(vol * 64 / 5);       /* 10 is 128, half: the effects must be heard over them */
     (void)snd_cmd(SOP_MIX, a, sizeof a, 0, 0);
 }
 

@@ -529,8 +529,9 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
   140 KB). A job's song starts when its card comes up; overtime keeps the tenth's.
 - **Pause:** the song plays on, through the pause and after it (the owner, 2026-12-16, stax issue 10).
   `SOP_TUNE_STOP` on game over and at the title.
-- **Volumes:** the settings' MUSIC VOL sets `SOP_MIX` for source 0 (tunes), 0–10 mapped onto 0–255; effects keep
-  source 2 at 255. Not `SOP_VOLUME`, the master, which would turn the effects down too. MUSIC OFF stops the tune;
+- **Volumes:** the settings' MUSIC VOL sets `SOP_MIX` for source 0 (tunes), 0–10 mapped onto 0–128; effects keep
+  source 2 at 255. The songs stop at half because the effects are quiet beside them: a voice of the ES5503 peaks about
+  20 dB below a song at 255. Not `SOP_VOLUME`, the master, which would turn the effects down too. MUSIC OFF stops the tune;
   EFFECTS OFF plays none.
 - **The sound bank** for the effects, loaded once at startup:
   1. `STAX.SFX` begins with an index (each sample's offset and length, the effect table's offset and length;
@@ -539,11 +540,12 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
      `$00` byte becomes `$01`). The effect table goes last, from memory, with `SOP_EFFECT_LOAD` (4, below).
   2. **The effect table** has one sample effect a kind (kind 1: the sample's handle, rate 0 for its own, one-shot,
      attack 0, hold 0 to the sample's end, release a few ms), effects 0–15 in the order below.
-  3. **Play** with `snd_cmd(SOP_PLAY)`: the effect, volume 255, pan 128, a priority 0–3, no pitch offset, chip 2 (the
+  3. **Play** with `snd_cmd(SOP_PLAY)`: the effect, volume 255, a priority 0–3, no pitch offset, chip 2 (the
      ES5503: a two-SID tune holds both SIDs). The card hands out a voice and, when all are busy, takes one of a lower
      priority, never a higher. The game's priorities: line stop 3; quad, T-spin and new job 2; clears, lock, hard
      drop, count and go 1; rotate, hold, move and the menu's 0. At most one new effect a frame, the highest first. A
-     refused play is dropped: an effect is never worth a wait.
+     refused play is dropped: an effect is never worth a wait. Each effect is played **twice at once**, at pan 0 and at
+     pan 255: 6 dB louder than one voice in the middle, which gives each ear half. It counts as one.
   4. **The table's handles:** the card chooses each sample's handle as it is loaded, so the file's table names the
      samples 0–15, and the game reads the table, puts the handles in and gives it to the card from memory.
   5. **When:** a step's effect is the most important thing it did (line stop, T-spin, a clear, hard drop, lock, hold,
@@ -558,7 +560,7 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
   a second failure leaves the job silent. The voice events need nothing.
 - **Count what plays** for the tests (sound can't be checked by `oo2-test`): the effects started and refused, the
   tunes started, printed at exit (see Testing). `test/sfx.test` plays the sixteen effects on the card itself, and
-  checks that each is heard, how long it lasts and its priority.
+  checks that each is heard, that it isn't far below the songs, how long it lasts and its priority.
 - **Don'ts:** no streams, no MODs, no note-block music, no SID effects, no `SOP_BEEP`.
 
 ## Files

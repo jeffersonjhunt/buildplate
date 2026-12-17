@@ -1,5 +1,5 @@
 # The sixteen effects on the sound card: STAXSFX plays each from the game's bank, times and
-# hears it, and checks its priority.
+# hears it, beside the songs' loudness, and checks its priority.
 fail staxsfx: error
 fail WRONG
 wait STAX:/>
