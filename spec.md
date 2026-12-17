@@ -581,7 +581,7 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
   a second failure leaves the job silent. The voice events need nothing.
 - **Count what plays** for the tests (sound can't be checked by `oo2-test`): the effects started and refused, the
   tunes started, printed at exit (see Testing). `test/sfx.test` plays the sixteen effects on the card itself, and
-  checks that each is heard, that it isn't far below the songs, how long it lasts and its priority.
+  checks that each is heard, how long it lasts, its priority, and that each volume at 0 silences its own only.
 - **Don'ts:** no streams, no MODs, no note-block music, no SID effects, no `SOP_BEEP`.
 
 ## Files

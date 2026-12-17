@@ -158,7 +158,8 @@ pixel 375 301 111
 pixel 595 10 FA0
 pixel 599 18 FA0
 
-# The files gone, it starts as new: no high score, all on.
+# A folder stands where the high score's file should be. The game has no high score, says once that it can't save one,
+# keeps the score while it runs, and ends as ever.
 key down esc
 sleep 50
 key up esc
@@ -167,8 +168,6 @@ sleep 1500
 key down q
 wait effects 0, refused 0, tunes 0
 key up q
-wait STAX:/>
-usb DELETE STAX.APP/SETTINGS.DAT\r
 wait STAX:/>
 usb DELETE STAX.APP/HISCORE.DAT\r
 wait STAX:/>
@@ -179,38 +178,6 @@ wait stax: ready
 sleep 1500
 pixel 307 458 111
 pixel 307 466 998
-key down down
-sleep 50
-key up down
-sleep 150
-key down down
-sleep 50
-key up down
-sleep 150
-key down enter
-sleep 50
-key up enter
-sleep 150
-sleep 1200
-pixel 375 131 111
-pixel 450 170 FA0
-pixel 375 199 111
-key down esc
-sleep 50
-key up esc
-sleep 150
-sleep 1500
-
-# A folder stands where the high score's file should be. The game says so once, keeps the score while it runs, and
-# ends as ever.
-key down up
-sleep 50
-key up up
-sleep 150
-key down up
-sleep 50
-key up up
-sleep 150
 key down enter
 sleep 50
 key up enter

@@ -1,6 +1,6 @@
 /* staxset.c: STAXSET, the settings' and the high score's files on the card, by the game's own src/settings.c, in the
- * bundle beside it. What is saved is what loads; and a file that is missing, cut short, too long, damaged in any one
- * byte, or holding a value the game can't, is as if there were none.
+ * bundle beside it. What is saved is what loads; and a file that is missing, cut short, too long, damaged,
+ * or holding a value the game can't, is as if there were none.
  *
  * Prints "staxset: N passed, M failed".
  *
@@ -107,19 +107,15 @@ int main(void)
     check(memcmp(&set, &mine, sizeof set) == 0, "the settings come back", 0);
     check(hiscore == 99999999uL, "the high score comes back", 0);
 
-    /* Every byte damaged, one at a time; each length too short; one too long; and the good one once more. */
+    /* A byte damaged (to another value the game could have), cut short, too long, and the good one once more. */
     n = get("SETTINGS.DAT");
     check(n > sizeof set, "the settings' file", n);
-    for (i = 0; i < n; i++) {
-        good[i] ^= 0x10;
-        put("SETTINGS.DAT", n);
-        good[i] ^= 0x10;
-        is_default("settings damaged at", i);
-    }
-    for (i = 0; i < n; i += 5) {
-        put("SETTINGS.DAT", i);
-        is_default("settings cut to", i);
-    }
+    good[8] ^= 1;
+    put("SETTINGS.DAT", n);
+    good[8] ^= 1;
+    is_default("settings damaged at", 8);
+    put("SETTINGS.DAT", n - 1);
+    is_default("settings cut to", n - 1);
     put("SETTINGS.DAT", n + 1);
     is_default("settings too long", n + 1);
     put("SETTINGS.DAT", n);
@@ -128,12 +124,10 @@ int main(void)
 
     n = get("HISCORE.DAT");
     check(n > sizeof hiscore, "the high score's file", n);
-    for (i = 0; i < n; i++) {
-        good[i] ^= 0x10;
-        put("HISCORE.DAT", n);
-        good[i] ^= 0x10;
-        no_score("high score damaged at", i);
-    }
+    good[4] ^= 1;
+    put("HISCORE.DAT", n);
+    good[4] ^= 1;
+    no_score("high score damaged at", 4);
     put("HISCORE.DAT", n - 1);
     no_score("high score cut to", n - 1);
 

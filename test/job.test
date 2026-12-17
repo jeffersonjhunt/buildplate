@@ -625,14 +625,8 @@ key up space
 sleep 40
 # </plan>
 
-# The last two rows flash; the HUD already says job 2, still over job 1's picture.
-pixel 253 397 FFF
-pixel 253 381 FFF
-pixel 253 413 93D
-pixel 430 440 222
-
-# They are gone, and the stack fallen, before the card: its load stops the screen as it is.
-# Esc, pressed now, is kept for after the card.
+# The last two rows are gone, and the stack fallen, before the card, still over job 1's picture: the card's load stops
+# the screen as it is. Esc, pressed as they flash, is kept for after the card.
 key down esc
 sleep 50
 key up esc

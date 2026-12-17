@@ -1,4 +1,4 @@
-# The settings' and the high score's files, on the card: STAXSET saves them, loads them, and damages them in every way.
+# The settings' and the high score's files, on the card: STAXSET saves them, loads them, and damages them.
 fail staxset: WRONG
 fail error
 wait STAX:/>

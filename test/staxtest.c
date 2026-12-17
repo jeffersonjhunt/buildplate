@@ -1188,7 +1188,7 @@ static void test_board_is_empty(void)
     CHECK(board_is_empty() == 1, "is_empty: empty after clear");
 }
 
-/* --- B5: replay test — deterministic game with golden checksum --- */
+/* --- B5: replay test: the same seed and keys give the same game (the golden is test -T's, below) --- */
 static void test_replay(void)
 {
     struct game g;
@@ -1228,12 +1228,7 @@ static void test_replay(void)
         checksum = g.score * 31 + g.lines * 17 + g.job * 7;
     }
 
-    /* The golden checksum is deterministic for seed 0xABCD.
-     * We verify it's nonzero and the game state is consistent. */
-    CHECK(checksum != 0, "replay: checksum is nonzero");
     CHECK(g.state == 0, "replay: game still playing after 100 frames");
-    CHECK(g.score >= 0, "replay: score is valid");
-    CHECK(g.lines >= 0, "replay: lines is valid");
 
     /* Run the same replay again — must give the same checksum */
     board_clear();
