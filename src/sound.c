@@ -6,14 +6,15 @@
  *
  * The effects are the card's sound bank, STAX.SFX (tools/mkbank.py says what is in it), loaded once. The card hands
  * out the voices; a song has both SIDs, so an effect is always the ES5503's. One of its voices is quiet beside a song,
- * so an effect takes two, one in each ear, the whole mix is turned up by 2 dB, and the songs are kept well below what
- * the card could give them.
+ * so an effect takes two, one in each ear, the whole mix is turned up by 6 dB, and the songs are kept well below what
+ * the card could give them, each at its own level (songlevel.h), so that all are as loud beside the effects.
  *
  * MIT licence: see TRADEMARKS.md. */
 #include <string.h>
 #include <os.h>
 #include "files.h"
 #include "sound.h"
+#include "songlevel.h"
 
 #define SONGS 10u
 
@@ -38,6 +39,8 @@ static int have_card;
 static unsigned tune[SONGS];            /* the card's handles, 0 for a song that isn't there */
 static unsigned playing;                /* the handle of the one playing, 0 none */
 static int again;                       /* it has been started again already */
+static unsigned volume = 10;            /* the songs', 0-10 */
+static unsigned song;                   /* the job's, 0-9 */
 
 /* The bank: each sample into the card's store, then the table, with the handles of the samples its
  * definitions name by number. */
@@ -94,7 +97,7 @@ int sound_open(void)
     }
     sound_volume(10);
     gain[0] = 0;                        /* the EQ's preamp; its bands stay flat */
-    gain[1] = 4;                        /* in half dB */
+    gain[1] = 12;                       /* in half dB */
     if (snd_cmd(SOP_EQ, gain, 2, 0, 0) == 0) {
         gain[0] = 1;                    /* on, until the card is given back */
         (void)snd_cmd(SOP_EQ_ON, gain, 1, 0, 0);
@@ -154,6 +157,8 @@ void sound_job(unsigned job)
     unsigned i = (job > SONGS ? SONGS : job) - 1;
     sound_stop();
     again = 0;
+    song = i;
+    sound_volume(volume);               /* this song's level, before it starts */
     if (have_card && tune[i]) start(tune[i]);
 }
 
@@ -166,9 +171,10 @@ void sound_stop(void)
 void sound_volume(unsigned vol)
 {
     unsigned char a[2];
+    volume = vol;
     if (!have_card) return;
     a[0] = 0;                           /* the mix's source 0: the tunes */
-    a[1] = (unsigned char)(vol * 51 / 5);       /* 10 is 102: the effects must be heard over them */
+    a[1] = (unsigned char)(vol * song_level[song] / 10);
     (void)snd_cmd(SOP_MIX, a, sizeof a, 0, 0);
 }
 

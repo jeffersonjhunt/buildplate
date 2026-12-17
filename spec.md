@@ -529,9 +529,11 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
   140 KB). A job's song starts when its card comes up; overtime keeps the tenth's.
 - **Pause:** the song plays on, through the pause and after it (the owner, 2026-12-16, stax issue 10).
   `SOP_TUNE_STOP` on game over and at the title.
-- **Volumes:** the settings' MUSIC VOL sets `SOP_MIX` for source 0 (tunes), 0–10 mapped onto 0–102; effects keep
-  source 2 at 255. The songs stop there because the effects are quiet beside them: a voice of the ES5503 peaks about
-  20 dB below a song at 255. The EQ's preamp turns the whole mix up by 2 dB (`SOP_EQ`, its bands flat); OODOS turns it
+- **Volumes:** the settings' MUSIC VOL sets `SOP_MIX` for source 0 (tunes), 0–10 mapped onto 0 to the song's own
+  level, about 64; effects keep source 2 at 255. The songs' levels (`src/songlevel.h`, by `tools/songlevels.py`, from
+  each one's loudness) make them as loud as each other, so that the effects stand out alike in every job. They stop
+  there because the effects are quiet beside them: a voice of the ES5503 peaks about
+  20 dB below a song at 255. The EQ's preamp turns the whole mix up by 6 dB (`SOP_EQ`, its bands flat); OODOS turns it
   off when the game gives the card back. Not `SOP_VOLUME`, the master, which would turn the effects down too. MUSIC OFF stops the tune;
   EFFECTS OFF plays none.
 - **The sound bank** for the effects, loaded once at startup:

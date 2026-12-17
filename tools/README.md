@@ -29,6 +29,7 @@ The build runs these itself:
 | `mksid.py` | `JOB01.SID` to `JOB10.SID`, from `stax_album.py`, with the play routine in `player/`; and what their tests compare them with |
 | `mkbank.py` | `STAX.SFX`, the sound card's bank, from `audio/sfx/`, and `src/sfx.h`, the effects' numbers |
 | `gentables.py` | `engine/gravity.h`, the jobs' speeds (run by hand; the header is committed) |
+| `songlevels.py` | `src/songlevel.h`, the level each song is mixed at, so that they are as loud as each other (run by hand, with pyresidfp, when a song changes; the header is committed) |
 | `jobplan.c` | `make jobplan`: the keys in `test/job.test` that clear job 1's ten lines, and the effects they should start |
 
 `sidtrack.play()` is the golden reference for the music: the `.sid` files must produce the same SID registers, frame

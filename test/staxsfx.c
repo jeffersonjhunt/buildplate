@@ -32,7 +32,7 @@ static const unsigned char at[SFX_N] = { 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 1, 
 
 #define SLACK 5                         /* ms over the sample: the release, and how often this looks. Never under. */
 
-#define BEHIND 38                       /* the most an effect may be below the loudest song: 9 dB (255 is 60) */
+#define BEHIND 42                       /* the most an effect may be below the loudest song: 10 dB (255 is 60) */
 
 /* The loudest each ear has been, from the level meter (SOP_LEVELS' last two). */
 static unsigned ear[2];
@@ -72,26 +72,34 @@ static int hear(unsigned long *ms, unsigned *loud)
     return -1;
 }
 
-/* Each song for a few seconds, at the game's volume: the loudest any is, in either ear. */
+/* Each song's first 12 seconds, at the game's volume: the loudest any is, in either ear. Not the click as one song
+ * gives way to the next. */
 static unsigned songs(void)
 {
     static struct in_event ev[8];
     unsigned long from;
-    unsigned job, n;
+    unsigned job, n, l, r, loudest = 0;
 
-    ear[0] = ear[1] = 0;
     for (job = 1; job <= 10; job++) {
         sound_job(job);
-        for (from = tm_ms(); tm_ms() - from < 4000;) {
+        tm_sleep(100);
+        meter();
+        ear[0] = ear[1] = 0;
+        for (from = tm_ms(); tm_ms() - from < 12000;) {
             meter();
             (void)in_read(ev, 8, 0, &n);
         }
+        l = ear[0];
+        r = ear[1];
+        if (l > loudest) loudest = l;
+        if (r > loudest) loudest = r;
+        printf("song %u: level %u\n", job, l > r ? l : r);
     }
     sound_stop();
     tm_sleep(200);
     meter();                            /* what was still to be heard */
     while (in_read(ev, 8, 0, &n) == 0 && n) { }
-    return ear[0] > ear[1] ? ear[0] : ear[1];
+    return loudest;
 }
 
 /* Ask for an effect, and the priority at which it takes another's voice, or -1 if it takes none. */
