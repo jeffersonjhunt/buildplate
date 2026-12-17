@@ -1,5 +1,5 @@
-/* draw.h: the play screen — the panels, the well, the HUD, HOLD, NEXT, the callout, pause, game over, and the piece
- * and ghost sprites.
+/* draw.h: the play screen — the panels, the well, the HUD, HOLD, NEXT, the callout, game over, and the piece and ghost
+ * sprites; and the parts the menus (menu.h) share with it.
  *
  * The screen (surfaces, the draw list, the flip, the sprite entries) is screen.c; this is the game's
  * picture on top of it. MIT licence: see TRADEMARKS.md. */
@@ -26,8 +26,20 @@ unsigned draw_fill(struct screen *s, unsigned x, unsigned y, unsigned w, unsigne
 /* The backdrop, there: what uncovers it. */
 unsigned draw_backdrop(struct screen *s, unsigned x, unsigned y, unsigned w, unsigned h);
 
-/* The title: its picture (already the backdrop), and the keys. */
-unsigned draw_title(struct screen *s);
+/* v as decimal in width digits, zeros in front. buf holds width + 1, and comes back. */
+char *digits(char *buf, uint32_t v, int width);
+
+/* A line of text about a middle; the bar of keys at the foot; the header, with the high score; a panel. */
+unsigned draw_centred(struct screen *s, unsigned mid, unsigned y, unsigned fg, const char *str);
+unsigned draw_footer(struct screen *s, const char *keys);
+unsigned draw_header(struct screen *s);
+unsigned draw_wide_panel(struct screen *s, unsigned x, unsigned y, unsigned w, unsigned h, const char *label);
+
+/* The high score the header shows. A game that passes it takes it along, a lock at a time. */
+void draw_set_hi(uint32_t score);
+
+/* What the play screen's foot says from now on; the string is kept, not copied. */
+void draw_set_keys(const char *keys);
 
 /* Make the pieces' preview pictures from the sheet. Once, after screen_init. */
 void draw_init(struct screen *s);
@@ -39,8 +51,8 @@ unsigned draw_frame_full(struct screen *s, const struct game *g);
 /* What a frame's events changed: the score on a lock, the lines on a clear, the job, HOLD, NEXT. */
 unsigned draw_frame(struct screen *s, const struct game *g, uint32_t events);
 
-/* The piece (sprites 0-3) and its ghost (4-7), or none of them. Shown by the next flip. */
-void draw_sprites(struct screen *s, const struct game *g, int ghost_y);
+/* The piece (sprites 0-3) and, with ghost, its ghost (4-7), or none of them. Shown by the next flip. */
+void draw_sprites(struct screen *s, const struct game *g, int ghost_y, int ghost);
 void draw_sprites_hide(struct screen *s);
 
 /* The well is a bitmap of its own (the 20 visible rows, and the hidden one just above), copied to the back each frame
@@ -58,14 +70,12 @@ unsigned draw_well(struct screen *s);
 unsigned draw_callout(struct screen *s, const char *line1, const char *line2);
 unsigned draw_callout_clear(struct screen *s);
 
-/* Pause: the job's picture, LINE HOLD over it, and the keys. Nothing of the game shows. */
-unsigned draw_pause(struct screen *s);
-
 /* A resume's countdown: the play screen again, but the well, HOLD and NEXT empty until play starts (draw_frame_full). */
 unsigned draw_well_empty(struct screen *s);
 unsigned draw_resume(struct screen *s, const struct game *g);
 
-/* The LINE STOP box (212,148)-(427,340) with OUTPUT, JOB and LAYERS, and its keys. */
-unsigned draw_line_stop(struct screen *s, const struct game *g);
+/* The LINE STOP box (212,148)-(427,340) with OUTPUT, JOB and LAYERS, the NEW HI SHIFT stamp if it is one, and its
+ * keys. */
+unsigned draw_line_stop(struct screen *s, const struct game *g, int new_hi);
 
 #endif

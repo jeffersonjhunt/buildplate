@@ -1,0 +1,266 @@
+# The settings and the high score outlive the game: set, played and quit, then the game again. Then a high score
+# that can't be written.
+
+fail stax: error
+wait STAX:/>
+usb STAX-S\r
+wait stax: ready
+sleep 1500
+
+# No high score yet: the seventh digit of HI SHIFT is a 0. The music and the effects off, and the music's volume to
+# its least.
+pixel 307 458 111
+pixel 307 466 998
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+sleep 1200
+key down down
+sleep 50
+key up down
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down left
+sleep 50
+key up left
+sleep 150
+key down left
+sleep 50
+key up left
+sleep 150
+key down left
+sleep 50
+key up left
+sleep 150
+key down left
+sleep 50
+key up left
+sleep 150
+key down left
+sleep 50
+key up left
+sleep 150
+key down left
+sleep 50
+key up left
+sleep 150
+key down left
+sleep 50
+key up left
+sleep 150
+key down left
+sleep 50
+key up left
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+pixel 375 131 EDD
+pixel 354 170 443
+pixel 375 199 FA0
+key down esc
+sleep 50
+key up esc
+sleep 150
+sleep 2500
+
+# A game: two pieces dropped, and it is given up from the pause with R. The title has its score, 70, as HI SHIFT:
+# the seventh digit is a 7.
+key down up
+sleep 50
+key up up
+sleep 150
+key down up
+sleep 50
+key up up
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+sleep 1800
+key down x
+sleep 50
+key up x
+sleep 150
+sleep 4500
+key down space
+sleep 50
+key up space
+sleep 150
+key down space
+sleep 50
+key up space
+sleep 150
+key down esc
+sleep 50
+key up esc
+sleep 150
+key down r
+sleep 50
+key up r
+sleep 150
+sleep 3500
+pixel 307 458 998
+pixel 311 466 998
+
+# Out, and in again: the same score, and the settings as they were left. One song has played, the first title's,
+# until it was turned off; the second time, nothing has sounded.
+key down q
+wait refused 0, tunes 1
+key up q
+wait STAX:/>
+usb STAX-S\r
+wait stax: ready
+sleep 1500
+pixel 307 458 998
+pixel 311 466 998
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+sleep 1200
+pixel 375 97 311
+pixel 375 131 EDD
+pixel 354 170 443
+pixel 375 199 EDD
+pixel 450 238 FA0
+pixel 375 301 111
+pixel 595 10 FA0
+pixel 599 18 FA0
+
+# The files gone, it starts as new: no high score, all on.
+key down esc
+sleep 50
+key up esc
+sleep 150
+sleep 1500
+key down q
+wait effects 0, refused 0, tunes 0
+key up q
+wait STAX:/>
+usb DELETE STAX.APP/SETTINGS.DAT\r
+wait STAX:/>
+usb DELETE STAX.APP/HISCORE.DAT\r
+wait STAX:/>
+usb MKDIR STAX.APP/HISCORE.DAT\r
+wait STAX:/>
+usb STAX-S\r
+wait stax: ready
+sleep 1500
+pixel 307 458 111
+pixel 307 466 998
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+sleep 1200
+pixel 375 131 111
+pixel 450 170 FA0
+pixel 375 199 111
+key down esc
+sleep 50
+key up esc
+sleep 150
+sleep 1500
+
+# A folder stands where the high score's file should be. The game says so once, keeps the score while it runs, and
+# ends as ever.
+key down up
+sleep 50
+key up up
+sleep 150
+key down up
+sleep 50
+key up up
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+sleep 1800
+key down x
+sleep 50
+key up x
+sleep 150
+sleep 4500
+key down space
+sleep 50
+key up space
+sleep 150
+key down esc
+sleep 50
+key up esc
+sleep 150
+key down r
+sleep 50
+key up r
+sleep 150
+sleep 3000
+pixel 307 458 998
+pixel 311 466 111
+pixel 315 466 998
+key down enter
+sleep 50
+key up enter
+sleep 150
+sleep 1800
+key down x
+sleep 50
+key up x
+sleep 150
+sleep 4500
+key down space
+sleep 50
+key up space
+sleep 150
+key down space
+sleep 50
+key up space
+sleep 150
+key down esc
+sleep 50
+key up esc
+sleep 150
+key down q
+wait stax: can't save HISCORE.DAT
+wait stax: ended
+key up q
+wait STAX:/>

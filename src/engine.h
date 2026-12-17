@@ -93,6 +93,7 @@ struct game {
     signed char      lock_px, lock_py;
     signed char      das_dir;     /* the direction auto-repeating: -1, 1, or 0 for none */
     unsigned char    das_count;   /* frames it has been held */
+    unsigned char    das, arr;    /* the player's: frames before a held key repeats, and between (0: to the wall) */
 };
 
 /* B4: game logic (engine/game.c) */

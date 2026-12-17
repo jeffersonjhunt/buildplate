@@ -22,11 +22,11 @@ pixel 320 250 F80
 pixel 210 120 FA0
 pixel 200 330 111
 
-# Start a game: Right from the title goes to the job card: the moonbase with the band over it (y 340-431), the
+# Start a game: Enter at the title goes to the job card: the moonbase with the band over it (y 340-431), the
 # job's number in it. The card stands 120 frames, so these are well inside it.
-key down right
+key down enter
 sleep 150
-key up right
+key up enter
 sleep 1200
 pixel 16 380 111
 pixel 16 340 C50
@@ -76,20 +76,20 @@ sleep 4000
 pixel 248 104 211
 pixel 251 165 211
 
-# Pause and quit (Q): the console prints "stax: ended" with nine effects (the start, two countdowns) and one song, and
-# the process returns to the shell.
+# Pause and quit (Q): the console prints "stax: ended" with nine effects (the start, two countdowns) and two
+# songs, the title's and the job's, and the process returns to the shell.
 key down esc
 sleep 150
 key up esc
 sleep 100
 key down q
-wait effects 9, refused 0, tunes 1
+wait effects 9, refused 0, tunes 2
 key up q
 wait STAX:/>
 
 # A bundle in another folder, without the effects or job 1's card, with half of its picture and a song that jams: the
 # card is plain with the job's number, play is on a plain backdrop, top and bottom, the song is started twice and then
-# left, and the game goes on.
+# left, at the title and again at the job, and the game goes on.
 usb CD BARE\r
 wait STAX:/BARE>
 usb STAX\r
@@ -112,7 +112,7 @@ sleep 50
 key up esc
 sleep 100
 key down q
-wait effects 0, refused 0, tunes 2
+wait effects 0, refused 0, tunes 4
 key up q
 wait STAX:/BARE>
 usb CD STAX:/NOUI\r

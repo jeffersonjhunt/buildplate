@@ -8,4 +8,7 @@ int files_find(void);
 /* Open one of its files ("STAX.UI") to read. OODOS's error, or 0 and the handle, which the caller closes. */
 unsigned files_open(const char *name, unsigned *fh);
 
+/* Open one to write, empty, made if it isn't there. */
+unsigned files_create(const char *name, unsigned *fh);
+
 #endif

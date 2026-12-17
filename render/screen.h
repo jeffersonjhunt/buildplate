@@ -73,6 +73,9 @@ unsigned screen_draw(struct screen *s, unsigned op, const void *args, unsigned a
  * error, and then the backdrop is plain. */
 unsigned screen_load(struct screen *s, const char *name);
 
+/* A plain backdrop, with no picture. */
+void screen_plain(struct screen *s);
+
 /* Give up: the display back, "stax: " and what on the errors stream, and out with a non-zero code. */
 void screen_fatal(const char *what, const char *name);
 

@@ -78,6 +78,8 @@ void game_init(struct game *g, unsigned char job, unsigned short rng_seed)
     g->start_job = job;
     g->das_dir = 0;
     g->das_count = 0;
+    g->das = DAS_FRAMES;
+    g->arr = ARR_FRAMES;
     g->grav_acc = 0;
     g->lock_timer = 0;
     g->lock_resets = 0;
@@ -457,7 +459,7 @@ int game_ghost_y(struct game *g)
 }
 
 /* shift_input: left and right. A press moves at once, even one released within the frame; a key held repeats after
- * DAS_FRAMES, then every ARR_FRAMES. The last direction pressed wins; when it is let go and the other is still
+ * g->das frames, then every g->arr, or with that 0 goes all the way at once. The last direction pressed wins; when it is let go and the other is still
  * held, the other charges from nothing. The charge is the game's, not the piece's, so it carries across a spawn. */
 static void shift_input(struct game *g, uint32_t held, uint32_t pressed)
 {
@@ -473,10 +475,14 @@ static void shift_input(struct game *g, uint32_t held, uint32_t pressed)
         if (g->das_dir == 0) return;
     }
     g->das_count++;
-    if (g->das_count == DAS_FRAMES) {
+    if (g->das_count < g->das) return;
+    if (g->arr == 0) {
+        g->das_count = g->das;
+        while (game_shift(g, g->das_dir)) { }
+    } else if (g->das_count == g->das) {
         game_shift(g, g->das_dir);
-    } else if (g->das_count >= DAS_FRAMES + ARR_FRAMES) {
-        g->das_count = DAS_FRAMES;
+    } else if (g->das_count >= g->das + g->arr) {
+        g->das_count = g->das;
         game_shift(g, g->das_dir);
     }
 }

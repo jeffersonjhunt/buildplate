@@ -65,7 +65,8 @@ extern const struct kick KICK_I[16][5];
 #define LINES_PER_JOB 10u
 #define LINES_MAX     9999u
 
-/* Left/right auto-repeat, in frames: the delay before the first repeat, then the time between repeats. */
+/* Left/right auto-repeat, in frames: the delay before the first repeat, then the time between repeats. The defaults:
+ * the player can set both. */
 #define DAS_FRAMES    10u
 #define ARR_FRAMES    2u
 

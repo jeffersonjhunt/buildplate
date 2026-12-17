@@ -1,0 +1,403 @@
+# The menus, the settings' pages, and what each setting does to the game, in STAX-S, the game with a fixed seed. A
+# letter of 16 x 16 at (x, y) has its first stroke at (x + 3, y + 1). A row of the settings is at y = 96 + 34r, of
+# SPEED 104 + 34r, of KEYS 88 + 32r.
+
+fail stax: error
+wait STAX:/>
+usb STAX-S\r
+wait stax: ready
+sleep 1500
+
+# The title: the cursor on START JOB, JOB 01. Right twice is job 3: the top of the 3 reaches further left than the
+# 1's. Left from 1 is 10.
+pixel 203 335 FA0
+pixel 203 379 111
+pixel 307 357 111
+key down left
+sleep 50
+key up left
+sleep 150
+pixel 295 357 FA0
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+pixel 307 357 FA0
+
+# Down to SETTINGS, and in: the header, the panel, every setting as it comes. ON has no stroke where OFF's F has one.
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+pixel 203 335 111
+pixel 203 379 FA0
+key down enter
+sleep 50
+key up enter
+sleep 150
+sleep 1200
+pixel 320 16 111
+pixel 100 100 111
+pixel 123 97 FA0
+pixel 375 97 311
+pixel 375 131 111
+pixel 375 199 111
+pixel 375 301 111
+pixel 450 170 FA0
+pixel 466 170 443
+pixel 498 272 FA0
+pixel 40 100 001
+
+# The ghost off, by Enter. The music's volume down with Left held, as the keyboard repeats it; up with Right.
+key down enter
+sleep 50
+key up enter
+sleep 150
+pixel 375 97 FA0
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down left
+sleep 1200
+key up left
+sleep 150
+pixel 434 170 443
+key down right
+sleep 50
+key up right
+sleep 150
+
+# The backdrops off.
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down left
+sleep 50
+key up left
+sleep 150
+pixel 375 301 FA0
+
+# SPEED: the first to its top, 18, and the second to its top, 6. The bottom of the 6 is round, the 2's is flat.
+key down down
+sleep 50
+key up down
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+pixel 115 105 EDD
+pixel 115 55 C50
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+pixel 451 151 FA0
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+key down right
+sleep 50
+key up right
+sleep 150
+pixel 451 151 311
+pixel 451 143 FA0
+
+# KEYS: hard drop by A, which turned the piece half round: that has no key now. Enter here is not the key, nor Esc.
+key down esc
+sleep 50
+key up esc
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+pixel 315 185 111
+pixel 331 185 EDD
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+key down esc
+sleep 50
+key up esc
+sleep 150
+pixel 331 185 FA0
+key down enter
+sleep 50
+key up enter
+sleep 150
+key down a
+sleep 50
+key up a
+sleep 150
+pixel 315 193 FA0
+pixel 331 185 311
+pixel 317 287 443
+
+# Back to the title, where the song plays on, and up to START JOB. Job 3's card has its picture all the same.
+key down esc
+sleep 50
+key up esc
+sleep 150
+key down esc
+sleep 50
+key up esc
+sleep 150
+sleep 2500
+pixel 203 379 FA0
+pixel 307 357 FA0
+pixel 210 120 FA0
+key down up
+sleep 50
+key up up
+sleep 150
+key down up
+sleep 50
+key up up
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+sleep 1500
+pixel 300 340 C50
+pixel 60 380 C50
+pixel 60 250 557
+pixel 430 440 135
+sleep 1000
+key down x
+sleep 50
+key up x
+sleep 150
+sleep 4500
+
+# Play, on a plain backdrop. The L has no ghost on the floor, and Space does not drop it.
+pixel 430 440 111
+pixel 620 150 111
+pixel 288 400 211
+pixel 320 384 211
+key down space
+sleep 50
+key up space
+sleep 150
+pixel 253 413 211
+pixel 285 413 211
+pixel 301 413 211
+
+# Right held for 450 ms: a step at once, one after 18 frames and one 6 later, so the L is three to the right. By the
+# defaults it would be at the wall, a fourth. Then A drops it.
+key down right
+sleep 450
+key up right
+sleep 150
+key down a
+sleep 50
+key up a
+sleep 150
+pixel 349 413 B40
+pixel 365 413 B40
+pixel 381 413 B40
+pixel 397 413 211
+pixel 381 397 B40
+
+# The pause: its menu, and the settings from there, over the plain backdrop. The backdrops on again.
+key down esc
+sleep 50
+key up esc
+sleep 150
+sleep 100
+pixel 251 165 FA0
+pixel 247 209 FA0
+pixel 430 440 111
+pixel 349 413 111
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+pixel 247 209 111
+pixel 247 257 FA0
+key down enter
+sleep 50
+key up enter
+sleep 150
+sleep 300
+pixel 123 97 FA0
+pixel 375 97 FA0
+pixel 375 301 EDD
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down down
+sleep 50
+key up down
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+pixel 375 301 311
+key down esc
+sleep 50
+key up esc
+sleep 150
+sleep 2500
+pixel 247 257 FA0
+key down up
+sleep 50
+key up up
+sleep 150
+key down up
+sleep 50
+key up up
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+sleep 3800
+
+# Play goes on, over job 3's picture.
+pixel 349 413 B40
+pixel 397 413 211
+pixel 20 200 435
+pixel 430 440 023
+
+# QUIT, above RESUME, ends it. Two songs: one at the title, and job 3's.
+key down esc
+sleep 50
+key up esc
+sleep 150
+key down up
+sleep 50
+key up up
+sleep 150
+pixel 247 281 FA0
+key down enter
+wait refused 0, tunes 2
+key up enter
+wait STAX:/>

@@ -6,8 +6,9 @@
  *
  * The effects are the card's sound bank, STAX.SFX (tools/mkbank.py says what is in it), loaded once. The card hands
  * out the voices; a song has both SIDs, so an effect is always the ES5503's. One of its voices is quiet beside a song,
- * so an effect takes two, one in each ear, the whole mix is turned up by 6 dB, and the songs are kept well below what
- * the card could give them, each at its own level (songlevel.h), so that all are as loud beside the effects.
+ * so an effect takes two, one in each ear, the whole mix is turned up by 12 dB, the most there is, and the songs are kept
+ * well below what the card could give them, each at its own level (songlevel.h), so that all are as loud beside the
+ * effects. The player's volumes turn both down from there.
  *
  * MIT licence: see TRADEMARKS.md. */
 #include <string.h>
@@ -39,8 +40,13 @@ static int have_card;
 static unsigned tune[SONGS];            /* the card's handles, 0 for a song that isn't there */
 static unsigned playing;                /* the handle of the one playing, 0 none */
 static int again;                       /* it has been started again already */
-static unsigned volume = 10;            /* the songs', 0-10 */
 static unsigned song;                   /* the job's, 0-9 */
+static int wanted;                      /* a song should be playing, if the music is on */
+static int music = 1, effects = 1;      /* on */
+static unsigned music_vol = 7;          /* 0-10 */
+
+/* A volume's level in the mix: 2 dB a step, and 0 silence. */
+static const unsigned char level[VOL_MAX + 1] = { 0, 32, 40, 51, 64, 81, 102, 128, 161, 203, 255 };
 
 /* The bank: each sample into the card's store, then the table, with the handles of the samples its
  * definitions name by number. */
@@ -79,6 +85,21 @@ static int load_bank(void)
     return ok && snd_load(SOP_EFFECT_LOAD, a, 5, table, sizeof table, &none, 0) == 0;
 }
 
+/* A source's level in the card's mix: 0 the tunes, 2 the effects. */
+static void mix(unsigned char source, unsigned char to)
+{
+    unsigned char a[2];
+    if (!have_card) return;
+    a[0] = source;
+    a[1] = to;
+    (void)snd_cmd(SOP_MIX, a, sizeof a, 0, 0);
+}
+
+static void mix_song(void)
+{
+    mix(0, (unsigned char)(((unsigned)song_level[song] * level[music_vol] + 127u) / 255u));
+}
+
 int sound_open(void)
 {
     static char name[] = "JOB00.SID";
@@ -95,9 +116,10 @@ int sound_open(void)
         if (snd_fload(SOP_TUNE_LOAD, 0, 0, fh, 0, &tune[i], 0, &n)) tune[i] = 0;
         fs_close(fh);
     }
-    sound_volume(10);
+    mix_song();
+    mix(2, level[7]);
     gain[0] = 0;                        /* the EQ's preamp; its bands stay flat */
-    gain[1] = 12;                       /* in half dB */
+    gain[1] = 24;                       /* in half dB */
     if (snd_cmd(SOP_EQ, gain, 2, 0, 0) == 0) {
         gain[0] = 1;                    /* on, until the card is given back */
         (void)snd_cmd(SOP_EQ_ON, gain, 1, 0, 0);
@@ -115,6 +137,7 @@ void sound_close(void)
 
 void sound_effect(unsigned sfx)
 {
+    if (!effects) return;
     if (asked == NONE || priority[sfx] > priority[asked]) asked = sfx;
 }
 
@@ -152,30 +175,60 @@ static void start(unsigned handle)
     }
 }
 
-void sound_job(unsigned job)
-{
-    unsigned i = (job > SONGS ? SONGS : job) - 1;
-    sound_stop();
-    again = 0;
-    song = i;
-    sound_volume(volume);               /* this song's level, before it starts */
-    if (have_card && tune[i]) start(tune[i]);
-}
-
-void sound_stop(void)
+/* The song off, though one may still be wanted. */
+static void halt(void)
 {
     if (playing) (void)snd_cmd(SOP_TUNE_STOP, 0, 0, 0, 0);
     playing = 0;
 }
 
-void sound_volume(unsigned vol)
+static void start_song(void)
+{
+    again = 0;
+    mix_song();                         /* this song's level, before it starts */
+    if (wanted && music && have_card && tune[song]) start(tune[song]);
+}
+
+void sound_job(unsigned job)
+{
+    halt();
+    song = (job > SONGS ? SONGS : job) - 1;
+    wanted = 1;
+    start_song();
+}
+
+void sound_any(void)
+{
+    unsigned i, n = 0;
+
+    for (i = 0; i < SONGS; i++) if (tune[i]) n++;
+    if (n == 0) return;
+    n = (unsigned)(tm_ms() % n);
+    for (i = 0; tune[i] == 0 || n > 0; i++) if (tune[i]) n--;
+    sound_job(i + 1);
+}
+
+void sound_stop(void)
+{
+    halt();
+    wanted = 0;
+}
+
+void sound_set(const struct settings *s)
 {
     unsigned char a[2];
-    volume = vol;
+    int was = music;
+
+    music = s->music;
+    effects = s->effects;
+    music_vol = s->music_vol;
     if (!have_card) return;
-    a[0] = 0;                           /* the mix's source 0: the tunes */
-    a[1] = (unsigned char)(vol * song_level[song] / 10);
-    (void)snd_cmd(SOP_MIX, a, sizeof a, 0, 0);
+    a[0] = a[1] = level[s->master_vol];
+    (void)snd_cmd(SOP_VOLUME, a, sizeof a, 0, 0);
+    mix(2, level[s->effect_vol]);
+    mix_song();
+    if (!music) halt();
+    else if (!was) start_song();
 }
 
 void sound_event(const struct in_event *ev)
@@ -186,7 +239,7 @@ void sound_event(const struct in_event *ev)
     if (s->event != SEV_TUNE_STALL && s->event != SEV_TUNE_JAM && s->event != SEV_TUNE_ENDED) return;
     handle = s->data[0] | (unsigned)s->data[1] << 8;
     if (!playing || handle != playing) return;          /* an old one's, from before it was stopped */
-    sound_stop();
+    halt();
     if (again) return;
     again = 1;
     start(handle);

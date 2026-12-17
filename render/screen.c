@@ -70,10 +70,15 @@ static void need(unsigned surf, const char *name, unsigned long len)
     if (load_into(surf, name, len)) screen_fatal("can't load ", name);
 }
 
+void screen_plain(struct screen *s)
+{
+    (void)screen_fill_raw(s->drop, 0, 0, 640, 480, 0x111u);
+}
+
 unsigned screen_load(struct screen *s, const char *name)
 {
     unsigned e = load_into(s->drop, name, LEN_SCREEN);
-    if (e) (void)screen_fill_raw(s->drop, 0, 0, 640, 480, 0x111u);
+    if (e) screen_plain(s);
     return e;
 }
 

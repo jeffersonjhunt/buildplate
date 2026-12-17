@@ -683,8 +683,8 @@ key up esc
 sleep 200
 key down q
 # The effects, in src/sfx.h's order. The plan's (make jobplan counts them): 82 moves, 33 turns, 25 hard drops, 9 singles
-# and a double; then one more hard drop, the new job, two countdowns and the start. Two songs: job 1's and job 2's.
+# and a double; then one more hard drop, the new job, two countdowns and the start. Three songs: the title's, job 1's and job 2's.
 wait stax: sfx 82 33 0 26 0 9 1 0 0 0 1 0 6 2 0 1
-wait refused 0, tunes 2
+wait refused 0, tunes 3
 key up q
 wait STAX:/>

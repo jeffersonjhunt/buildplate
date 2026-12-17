@@ -15,7 +15,8 @@
 OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and README.txt; docs/BUILD.md)
 
 NAME   := STAX
-SRC    := src/stax.c src/engine.c src/input.c src/sound.c src/files.c render/screen.c render/draw.c \
+SRC    := src/stax.c src/engine.c src/input.c src/sound.c src/files.c src/settings.c src/menu.c \
+          render/screen.c render/draw.c \
           engine/pieces.c engine/rng.c engine/board.c engine/srs.c engine/game.c
 # The headers the sheet's tool writes; the engine's tests need none of them, nor the tool.
 GENHDR := src/sheet.h src/sprpal.h src/sfx.h
@@ -25,7 +26,8 @@ CFLAGS := -t oodos -O --warnings-as-errors -I. -Isrc -Irender
 B      := build
 APP    := $(B)/$(NAME).APP
 
-TESTS  := test/stax.test test/play.test test/job.test test/engine.test test/sid.test test/sfx.test test/held.test
+TESTS  := test/stax.test test/play.test test/job.test test/engine.test test/sid.test test/sfx.test test/held.test \
+          test/set.test test/menu.test test/keep.test
 ENGINE := 1
 
 # STAXTEST: the engine test program, built from the engine's sources and test/staxtest.c.
@@ -77,6 +79,11 @@ $(B)/STAXSFX.816: test/staxsfx.c src/sound.c src/files.c $(B)/sfxwavs.h $(HDR) |
 $(B)/STAXHOLD.816: test/staxhold.c | $(B)
 	$(OO2SDK)/bin/cl65 $(CFLAGS) -o $@ test/staxhold.c os.lib
 
+# STAXSET: the settings' and the high score's files on the card, by the game's own settings.c (test/set.test).
+$(B)/STAXSET.816: test/staxset.c src/settings.c src/files.c $(HDR) | $(B)
+	$(OO2SDK)/bin/cl65 $(CFLAGS) -m $(B)/STAXSET.map -Ln $(B)/STAXSET.lbl -o $@ \
+		test/staxset.c src/settings.c src/files.c os.lib
+
 # STAXTEST natively, for fast iteration during development.
 $(B)/staxtest: $(STAXTEST_SRC) $(ENGHDR) | $(B)
 	gcc -O2 -I. -Isrc -o $@ $(STAXTEST_SRC)
@@ -111,7 +118,7 @@ $(APP)/COMMAND.816: $(B)/$(NAME).816 $(DATA) $(B)/screens.stamp $(B)/sid.stamp
 # one without the effects, the jobs' pictures and the songs, but for half of job 1's picture and a song that jams, and
 # in NOUI one without its data. The card starts in STAX:. (mkfs.oofs makes the volume afresh each time.)
 VOLSIZE   := 32M
-TESTPROGS := $(B)/STAX-T.816 $(B)/STAX-S.816 $(B)/STAXTEST.816 $(B)/STAXSID.816 $(B)/STAXSFX.816 $(B)/STAXHOLD.816
+TESTPROGS := $(B)/STAX-T.816 $(B)/STAX-S.816 $(B)/STAXTEST.816 $(B)/STAXSID.816 $(B)/STAXSFX.816 $(B)/STAXHOLD.816 $(B)/STAXSET.816
 OOFS       = $(OO2SDK)/bin/oofs $(B)/$(NAME).OOF
 $(B)/$(NAME).OOF: $(APP)/COMMAND.816 $(TESTPROGS)
 	mkdir -p $(B)/bare/$(NAME).APP $(B)/noui/$(NAME).APP

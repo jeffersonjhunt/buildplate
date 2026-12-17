@@ -1,6 +1,6 @@
 /* stax.c: STAX for the OO-2, a falling-block game in C with the OO-2 SDK.
  *
- * The state machine (title, job card, countdown, playing, paused, game over), the main loop, and the -T built-in
+ * The state machine (title, settings, job card, countdown, playing, paused, game over), the main loop, and the -T built-in
  * replay. A frame reads the input, steps the engine (more than once if real time says frames were missed), draws
  * what changed to the back buffer, and flips: the flip waits for the vertical blank, so the loop runs at 60 Hz.
  *
@@ -14,12 +14,15 @@
 #include "events.h"
 #include "screen.h"
 #include "draw.h"
+#include "menu.h"
+#include "settings.h"
 #include "sheet.h"
 #include "sound.h"
 
 /* The states (the spec's flow). */
 enum {
     ST_TITLE = 0,
+    ST_SETTINGS,
     ST_JOBCARD,
     ST_COUNTDOWN,
     ST_PLAYING,
@@ -88,6 +91,9 @@ static int replay;                  /* 1 when running -T */
 static int frames_left;             /* the job card's and the countdown's */
 static int job_change;              /* a new job: its card comes when the clear's flash is over */
 static int pause_due;               /* pause was pressed as the job changed: it comes after the card */
+static int from;                    /* the settings were opened from here: ST_TITLE or ST_PAUSED */
+static int back;                    /* and this is the way back from them */
+static unsigned first_job = 1;      /* the title's choice */
 static int resuming;                /* the countdown is a resume's, not a new game's */
 static int callout_left;            /* frames left on the callout, 0 when none shows */
 static int over_rows;               /* game over: the rows greyed so far */
@@ -127,6 +133,12 @@ static unsigned long board_sum(void)
     return sum;
 }
 
+/* A game's end, however it came: its score, if it is the best. The write stops the loop for up to a second. */
+static void keep_score(void)
+{
+    if (g.score > hiscore) hiscore_save(g.score);
+}
+
 /* The end: the -T line or the normal line, then back to the shell. */
 static void quit(void)
 {
@@ -135,6 +147,7 @@ static void quit(void)
     } else {
         unsigned long n = 0;
         unsigned i;
+        keep_score();
         for (i = 0; i < SFX_N; i++) n += sound_effects[i];
 #ifdef STAX_SEED
         /* The test build: how many of each effect, in sfx.h's order. */
@@ -174,26 +187,79 @@ static unsigned short new_seed(void)
 static void frame_title(void)
 {
     uint32_t pressed = read_keys();
+    int show = SHOW_NO;
 
     if (!entered) {
         entered = 1;
-        sound_stop();
+        show = back ? SHOW_AGAIN : SHOW_FIRST;
+        if (!back) sound_stop();
         draw_sprites_hide(&scr);
         if (screen_load(&scr, "TITLE.SCR")) {
             in_close();
             screen_fatal("can't load ", "TITLE.SCR");
         }
-        (void)draw_title(&scr);
+        if (!back) sound_any();
+        back = 0;
     }
-    if (pressed & ACT_QUIT) quit();
-    if (pressed & (ACT_HARD | ACT_RIGHT)) {
-        game_init(&g, 1, new_seed());
+    switch (menu_title(&scr, show, pressed, &first_job)) {
+    case MENU_QUIT:
+        quit();
+    case MENU_SETTINGS:
+        from = ST_TITLE;
+        enter(ST_SETTINGS);
+        break;
+    case MENU_START:
+        game_init(&g, first_job, new_seed());
+        g.das = set.das;
+        g.arr = set.arr;
+        draw_set_hi(hiscore);
+        draw_set_keys(menu_play_keys());
         resuming = 0;
         job_change = 0;
         pause_due = 0;
-        sound_effect(SFX_MENU_SELECT);
+        sound_stop();
         enter(ST_JOBCARD);
+        break;
     }
+}
+
+/* ---- Settings, from the title or the pause: over the grid horizon's dimmed picture, or the job's ---- */
+
+static const char *job_file(const char *what, unsigned job);
+
+/* What is behind play and the pause: the job's dimmed picture, or plain if the player would rather. */
+static void load_backdrop(unsigned job)
+{
+    if (set.backdrops) (void)screen_load(&scr, job_file("BG", job));
+    else screen_plain(&scr);
+}
+
+static void frame_settings(void)
+{
+    static struct settings before;
+    uint32_t pressed = read_keys();
+    int show = SHOW_NO;
+
+    if (!entered) {
+        entered = 1;
+        show = SHOW_FIRST;
+        before = set;
+        if (from == ST_TITLE) {
+            draw_set_hi(hiscore);
+            (void)screen_load(&scr, job_file("BG", 9));
+        }
+    }
+    if (menu_settings(&scr, show, pressed) != MENU_BACK) return;
+    if (memcmp(&before, &set, sizeof set)) settings_save();
+    if (from == ST_PAUSED) {
+        g.das = set.das;
+        g.arr = set.arr;
+        draw_set_keys(menu_play_keys());
+        if (before.backdrops != set.backdrops) load_backdrop(g.job > 10 ? 10 : g.job);
+    }
+    g.eng.held = 0;                     /* a key down now may have been another action's */
+    back = 1;
+    enter(from);
 }
 
 /* ---- Job card: the job's picture at full brightness with its band, for 120 frames or until a key. It stands at a
@@ -228,7 +294,7 @@ static void frame_jobcard(void)
         entered = 1;
         loaded = 0;
         draw_sprites_hide(&scr);
-        if (job > 1) {
+        if (g.lines > 0) {
             /* Now, not at the frame's end: it fills the card's load, and the new song starts after that. */
             sound_effect(SFX_NEW_JOB);
             sound_frame();
@@ -248,14 +314,14 @@ static void frame_jobcard(void)
     }
     if (!loaded) {
         /* The card is up. A key pressed before it was is not for it; but pause, at a change of job, is for the game. */
-        if (pressed & ACT_PAUSE && g.job > 1) pause_due = 1;
+        if (pressed & ACT_PAUSE && g.lines > 0) pause_due = 1;
         loaded = 1;
         since = tm_ms();
         sound_job(job);
-        (void)screen_load(&scr, job_file("BG", job));
+        load_backdrop(job);
         return;
     }
-    if (pressed || tm_ms() - since >= CARD_MS) {
+    if (pressed & ACT_ANY || tm_ms() - since >= CARD_MS) {
         if (pause_due) g.state = 1;
         enter(pause_due ? ST_PAUSED : ST_COUNTDOWN);
     }
@@ -267,7 +333,7 @@ static void draw_play(void)
     callout_left = 0;
     well_rebuild(&scr);
     (void)draw_frame_full(&scr, &g);
-    draw_sprites(&scr, &g, game_ghost_y(&g));
+    draw_sprites(&scr, &g, game_ghost_y(&g), set.ghost);
 }
 
 /* ---- Countdown: 3-2-1 over the well, 60 frames each, the piece frozen. A new game's shows the first piece; a
@@ -425,30 +491,46 @@ static void frame_playing(void)
         draw_sprites_hide(&scr);
         return;
     }
-    draw_sprites(&scr, &g, game_ghost_y(&g));
+    draw_sprites(&scr, &g, game_ghost_y(&g), set.ghost);
 }
 
 /* ---- Paused ---- */
 
+/* The game given up, or over: to the title. */
+static void restart(void)
+{
+    sound_stop();
+    keep_score();
+    enter(ST_TITLE);
+}
+
 static void frame_paused(void)
 {
     uint32_t pressed = read_keys();
+    int show = SHOW_NO;
 
     if (!entered) {
         entered = 1;
+        show = back ? SHOW_AGAIN : SHOW_FIRST;
+        back = 0;
         pause_due = 0;
         draw_sprites_hide(&scr);
-        (void)draw_pause(&scr);
     }
-    if (pressed & ACT_QUIT) {
+    switch (menu_pause(&scr, show, pressed)) {
+    case MENU_QUIT:
         quit();
-    } else if (pressed & ACT_RESTART) {
-        sound_effect(SFX_MENU_SELECT);
-        enter(ST_TITLE);
-    } else if (pressed & ACT_PAUSE) {
+    case MENU_RESTART:
+        restart();
+        break;
+    case MENU_SETTINGS:
+        from = ST_PAUSED;
+        enter(ST_SETTINGS);
+        break;
+    case MENU_RESUME:
         g.state = 0;
         resuming = 1;
         enter(ST_COUNTDOWN);
+        break;
     }
 }
 
@@ -470,13 +552,15 @@ static void frame_over(void)
             over_tick = 0;
             well_grey_row(&scr, over_rows++);
             (void)draw_well(&scr);
-            if (over_rows == 21) (void)draw_line_stop(&scr, &g);
+            if (over_rows == 21) (void)draw_line_stop(&scr, &g, g.score > hiscore);
         }
+    } else {
+        keep_score();                   /* the box is up */
     }
     if (pressed & ACT_QUIT) quit();
     if (pressed & ACT_RESTART) {
         sound_effect(SFX_MENU_SELECT);
-        enter(ST_TITLE);
+        restart();
     }
 }
 
@@ -529,11 +613,14 @@ int main(void)
         quit();
     }
 
+    settings_load();
+    sound_set(&set);
     printf("stax: ready\n");
     enter(ST_TITLE);
     for (;;) {
         switch (state) {
         case ST_TITLE:     frame_title(); break;
+        case ST_SETTINGS:  frame_settings(); break;
         case ST_JOBCARD:   frame_jobcard(); break;
         case ST_COUNTDOWN: frame_countdown(); break;
         case ST_PLAYING:   frame_playing(); break;
