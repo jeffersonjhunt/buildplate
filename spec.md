@@ -185,6 +185,8 @@ Base points are multiplied by the current job number (the job before the clear; 
 
 Input is OODOS's **input device** (group `$12`, Programmer's Guide chapter 7): the game opens it with `in_open()` for keys, gamepads and the sound card's events, with `INO_TAKE` so typed characters don't also go to the console, and reads every press and release as a 16-byte event with `in_read()`, each stamped in milliseconds. Never read the console (`con_getc`) during play.
 
+The player can change the keys (the KEYS page). These are the defaults:
+
 | Action | Keyboard default (HID usage) | Gamepad 0 |
 | --- | --- | --- |
 | Move left | ← (`$50`) | d-pad left |
@@ -195,9 +197,13 @@ Input is OODOS's **input device** (group `$12`, Programmer's Guide chapter 7): t
 | Rotate counter-clockwise | Z (`$1D`) | button B |
 | Rotate 180° | A (`$04`) | — |
 | Hold | C (`$06`), Left Shift (`$E1`) | a shoulder button |
-| Pause / resume | Esc (`$29`), P (`$13`) | Start |
-| Restart (from pause or game over) | R (`$15`) | — |
-| Quit to the shell (from title, pause or game over) | Q (`$14`) | — |
+| Pause | P (`$13`); Esc (`$29`) always | Start |
+| Restart (from pause or game over) | R (`$15`), always | — |
+| Quit to the shell (from title, pause or game over) | Q (`$14`), always | — |
+
+**The menus' keys are fixed** (the owner, 2026-12-16, stax issue 5): the arrows, Enter (either), Space and Esc work
+the menus whatever the player has given the game's actions, and Esc always pauses. The keyboard's own repeat counts in
+the menus, for the arrows; never in the game.
 
 ### Reading input (`platform/input.c`)
 
@@ -207,10 +213,12 @@ Input is OODOS's **input device** (group `$12`, Programmer's Guide chapter 7): t
   frame is still a press: a quick tap of rotate is never lost.
 - An event with `IEF_LOST` means the queue overflowed: clear every held bit (the player presses again).
 - `IEK_SOUND` events go to the sound module (see Sound); other kinds are ignored.
-- **DAS:** `DAS_FRAMES` = 10 (167 ms) before auto-repeat. **ARR:** `ARR_FRAMES` = 2; 0 means jump to the wall. Both
-  adjustable in settings (DAS 3–18, ARR 0–6 frames).
+- **DAS** (delayed auto shift): `DAS_FRAMES` = 10 (167 ms) before auto-repeat. **ARR** (auto repeat rate):
+  `ARR_FRAMES` = 2; 0 means jump to the wall. Both are the player's to set, on the settings' SPEED page, under their
+  full names (DAS 3–18, ARR 0–6 frames).
 - When left and right are both held, the most recently pressed one wins. DAS charge carries across piece spawns.
-- Key remapping in settings stores HID usages, not characters.
+- **Key remapping** stores HID usages, not characters. An action has up to two keys. A key given to one action is taken
+  from any other that had it. Every action can be left without a key; RESET ALL brings the defaults back.
 - **Break** (the USB keyboard's Pause) ends the program, as it ends any; OODOS gives the display, the card and the
   keys back.
 
@@ -313,8 +321,8 @@ straight to the cards by `vid_fload` and `snd_fload`.
 
 ### State flow
 
-`title` → `jobcard` (2 s) → `countdown` (3 s) → `playing` ⇄ `paused`; `playing` → `jobcard` at each new job up to
-10; `playing` → `over` on block out or lock out; `over` or `paused` → `title` on Restart; Quit from `title`,
+`title` ⇄ `settings` ⇄ `paused`; `title` → `jobcard` (2 s) → `countdown` (3 s) → `playing` ⇄ `paused`; `playing` → `jobcard` at each new job up to
+10; `playing` → `over` on block out or lock out; `over` or `paused` → `title` on Restart; the settings go back to where they were opened; Quit from `title`,
 `paused` or `over` returns to the shell. Pause pressed as a job changes, before its card is up, is kept:
 the card then goes to `paused`, not to the countdown.
 
@@ -421,7 +429,8 @@ pixel for pixel, with its coordinates and colours.
 
 - On lock: the piece's 4 cells. On line clear: the flash (the cleared rows filled `$FFF`) for 6 frames, then the row
   shift. Logic never waits for either.
-- HUD: redraw OUTPUT, JOB and LAYERS only when `events` says they changed.
+- HUD: redraw OUTPUT, JOB and LAYERS only when `events` says they changed. The header's HI is the best score there is,
+  the game's own once it is past it; it follows a frame after the lock, whose own frame has the most to draw already.
 - Callout ("TRIPLE", "T-SPIN DOUBLE", "QUAD B2B", "COMBO 3") cleared after 60 frames.
 - Pause (the owner, 2026-12-16, stax issue 10): the job's dimmed picture fills the screen, with LINE HOLD and the keys
   over it. The panels, the well and the sprites are not shown (no pause-scumming). A resume's countdown has the play
@@ -433,12 +442,17 @@ pixel for pixel, with its coordinates and colours.
 
 | Screen | Contents |
 | --- | --- |
-| Title | `TITLE.SCR` (the grid horizon at full brightness), the title plate: the OO-2 plate (48 px), ONE OFF, STAX, the STACK FAST stamp; menu START JOB, JOB 01–10, SETTINGS, QUIT; HI SHIFT |
+| Title | `TITLE.SCR` (the grid horizon at full brightness), the title plate: the OO-2 plate (48 px), ONE OFF, STAX, the STACK FAST stamp; menu START JOB, JOB 01–10 (left and right choose; Enter starts there), SETTINGS, QUIT; HI SHIFT |
 | Job card | the job's backdrop with a band (y 340–431): JOB and its number, the song's title, the backdrop's name, the speed; 120 frames, any key skips |
 | Countdown | 3-2-1 over the well, 60 frames each; also after resume |
 | Pause (LINE HOLD) | as Drawing rules; RESUME, RESTART, SETTINGS, QUIT |
 | Game over (LINE STOP) | box (212,148)–(427,340): OUTPUT, JOB, LAYERS, NEW HI SHIFT if earned; R restart, Q quit |
-| Settings | DAS, ARR, ghost, music, music volume, effects, backdrops on/off, keys; saved to `SETTINGS.DAT` |
+| Settings | from the title or the pause: GHOST, MUSIC, MUSIC VOL, EFFECTS, EFFECT VOL, MASTER VOL, BACKDROPS, SPEED, KEYS. A change counts at once; Esc goes back, and saves `SETTINGS.DAT` if anything changed |
+| Settings: SPEED | DELAYED AUTO SHIFT and AUTO REPEAT RATE, in frames, and what the selected one means |
+| Settings: KEYS | the nine actions with their two keys, and RESET ALL. Enter, then the key to give; Delete or Backspace clears; Esc cancels |
+
+BACKDROPS OFF puts a plain `$111` screen behind play and the pause; the title and the job cards keep their pictures
+(the owner, 2026-12-16, stax issue 5).
 
 ### Art direction
 
@@ -528,14 +542,18 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
   0, its own clock, length 0 (until stopped). A two-SID tune takes both SIDs. All ten are loaded at startup (about
   140 KB). A job's song starts when its card comes up; overtime keeps the tenth's.
 - **Pause:** the song plays on, through the pause and after it (the owner, 2026-12-16, stax issue 10).
-  `SOP_TUNE_STOP` on game over and at the title.
-- **Volumes:** the settings' MUSIC VOL sets `SOP_MIX` for source 0 (tunes), 0–10 mapped onto 0 to the song's own
-  level, about 64; effects keep source 2 at 255. The songs' levels (`src/songlevel.h`, by `tools/songlevels.py`, from
+  `SOP_TUNE_STOP` on game over.
+- **The title** plays one of the ten at random, looped, until a game starts, through the settings opened from there too
+  (the owner, 2026-12-16, stax issue 5).
+- **Volumes:** three in the settings, 0–10 each, 2 dB a step and 0 silent (stax issue 13). MUSIC VOL sets `SOP_MIX` for
+  source 0 (tunes), down from the song's own level; EFFECT VOL sets it for source 2 (samples), down from 255; MASTER
+  VOL sets `SOP_VOLUME`, all of it. The defaults are 7, 7 and 10. The songs' levels (`src/songlevel.h`, by `tools/songlevels.py`, from
   each one's loudness) make them as loud as each other, so that the effects stand out alike in every job. They stop
   there because the effects are quiet beside them: a voice of the ES5503 peaks about
-  20 dB below a song at 255. The EQ's preamp turns the whole mix up by 6 dB (`SOP_EQ`, its bands flat); OODOS turns it
-  off when the game gives the card back. Not `SOP_VOLUME`, the master, which would turn the effects down too. MUSIC OFF stops the tune;
-  EFFECTS OFF plays none.
+  20 dB below a song at 255. The EQ's preamp turns the whole mix up by 12 dB, the most it has (`SOP_EQ`, its bands flat), which
+  makes up for the 6 dB the effects' default 7 takes off and leaves the player room to turn them up; OODOS turns it off
+  when the game gives the card back. MUSIC OFF stops the tune, and ON starts it again from its beginning; EFFECTS OFF
+  plays none.
 - **The sound bank** for the effects, loaded once at startup:
   1. `STAX.SFX` begins with an index (each sample's offset and length, the effect table's offset and length;
      `tools/mkbank.py`, unit B9, writes it and `src/sfx.h`). Read the index with `fs_read`, then for each sample seek
@@ -577,7 +595,13 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
   errors stream (`con_eputs`), exit with a non-zero code. A missing or short backdrop: a plain `$111` screen. A missing
   `.SID` or `STAX.SFX`: no music or no effects.
 - `HISCORE.DAT` (the top score) and `SETTINGS.DAT` (one record), in the bundle, read at startup and written on
-  change; a write that fails is reported once on the errors stream and play goes on.
+  change; a write that fails is reported once on the errors stream (`stax: can't save HISCORE.DAT`) and play goes on.
+  - **The form of both:** `S`, then `S` (settings) or `H` (high score), a version (1), the length of the body, the body,
+    and two checksum bytes. The settings' body is `struct settings` (`src/settings.h`), all bytes; the high score's is 4
+    bytes, low first. A file that is missing, short, too long or damaged, or that holds a value the game can't, counts as
+    missing: the defaults, or no high score.
+  - **The high score** (the owner, 2026-12-16, stax issue 5) is one for all the starting jobs. A game counts however it
+    ends: over, restarted or quit partway. Break ends the program at once, and that game's score isn't kept.
 
 ## Testing and acceptance
 
@@ -612,6 +636,10 @@ each and a total (`staxtest: 214 passed, 0 failed`); `test/engine.test` runs it 
 - **Keys** with `key` and `usb` (the game reads input events, so the USB keyboard, not COM1's `type`).
 - **Pixels** with `pixel X Y RGB`: points on the title plate, the panels and the well's frame against the mockups'
   PNGs; a locked cell and the falling piece's sprite at their places; `screen FILE` to save a frame for a look.
+- **The menus and the files:** `test/menu.test` goes through the title's menu, the settings and their pages, and plays
+  with changed keys; `test/keep.test` ends the game and starts it again to see that the settings and the high score are
+  still there, with files missing, damaged and impossible to write; `STAXSET` (`test/set.test`) tries the files' forms.
+- **The master volume** can't be tested by the card's level meter, which hears the sound before it: it is checked by ear.
 - **Required:** the title shown; a game starts with its job card; hold right and the piece reaches the wall (the
   sprite's pixels at column 9); hard drop and the well's pixels; pause hides the game; Q returns to the shell;
   `STAX.UI` missing gives the error line and the prompt; and `STAX -T`, a built-in replay through the real program
@@ -628,6 +656,7 @@ each and a total (`staxtest: 214 passed, 0 failed`); `test/engine.test` runs it 
 - [ ] Music plays on through a pause and stops on exit; no key is lost while it plays.
 - [ ] Effects play over the music, a quad's never cut off by a move's; the game runs silent without a sound card.
 - [ ] High score and settings survive a restart.
+- [ ] Each of the three volumes is heard to work, and the defaults are the owner's choice.
 - [ ] A background job (`&` at the shell) doesn't make play stutter.
 
 ## Open questions for the owner

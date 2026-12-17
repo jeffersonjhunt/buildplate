@@ -4,11 +4,12 @@ A falling-block puzzle game for the OO-2: a W65C816S at 10.23 MHz running OODOS 
 screen, full-resolution sprites, two SIDs and an ES5503. Ten jobs, each with its own backdrop and song, getting
 faster, then endless overtime. Tagline: STACK FAST. Written in C with the OO-2 SDK.
 
-**Status:** B0–B8 built, but for gamepads (B1): the game plays from the keyboard, each job over its own picture and
-to its own song, without sound effects. What is next is on the
+**Status:** B0–B10 built, but for gamepads (B1): the whole game plays from the keyboard, with its songs, effects, menus
+and settings, and keeps the high score. What is next is on the
 [STAX board](https://git.tworivers:9443/jeffersonjhunt/-/projects/2).
 
-Esc or P pauses; Q quits, from the title, pause or game over. The rest of the keys are in the spec ("Controls and input").
+Esc or P pauses; Q quits, from the title, pause or game over. The keys can be changed in SETTINGS, KEYS; the defaults are
+in the spec ("Controls and input"). The game writes two files in its bundle, `SETTINGS.DAT` and `HISCORE.DAT`.
 
 | Where | What |
 | --- | --- |
