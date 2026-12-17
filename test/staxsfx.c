@@ -109,10 +109,11 @@ static unsigned song_heard(void)
         meter();
         (void)in_read(ev, 8, 0, &n);
     }
+    n = ear[0] || ear[1];               /* now: the card ticks as it takes the chips back from a song */
     sound_stop();
     tm_sleep(1500);
     meter();
-    return ear[0] || ear[1];
+    return n;
 }
 
 static unsigned effect_heard(void)
