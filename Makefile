@@ -27,7 +27,7 @@ B      := build
 APP    := $(B)/$(NAME).APP
 
 TESTS  := test/stax.test test/play.test test/job.test test/engine.test test/sid.test test/sfx.test test/held.test \
-          test/set.test test/menu.test test/keep.test
+          test/set.test test/menu.test test/keep.test test/pad.test
 ENGINE := 1
 
 # STAXTEST: the engine test program, built from the engine's sources and test/staxtest.c.
@@ -53,6 +53,11 @@ $(B)/STAX-T.816: $(SRC) $(HDR) | $(B)
 # STAX-S: the game with a fixed seed, so a test knows which pieces come (test/play.test).
 $(B)/STAX-S.816: $(SRC) $(HDR) | $(B)
 	$(OO2SDK)/bin/cl65 $(CFLAGS) -DSTAX_SEED=12345u -m $(B)/STAX-S.map -Ln $(B)/STAX-S.lbl -o $@ $(SRC) os.lib
+
+# STAX-P: STAX-S with the keys F1 to F12 made into gamepad 0's buttons, as oo2-test has no gamepad (test/pad.test).
+$(B)/STAX-P.816: $(SRC) test/padkeys.c $(HDR) | $(B)
+	$(OO2SDK)/bin/cl65 $(CFLAGS) -DSTAX_SEED=12345u -Din_open=pad_in_open -Din_read=pad_in_read -o $@ \
+		$(SRC) test/padkeys.c os.lib
 
 app: $(APP)/COMMAND.816
 
@@ -118,7 +123,7 @@ $(APP)/COMMAND.816: $(B)/$(NAME).816 $(DATA) $(B)/screens.stamp $(B)/sid.stamp
 # one without the effects, the jobs' pictures and the songs, but for half of job 1's picture and a song that jams, and
 # in NOUI one without its data. The card starts in STAX:. (mkfs.oofs makes the volume afresh each time.)
 VOLSIZE   := 32M
-TESTPROGS := $(B)/STAX-T.816 $(B)/STAX-S.816 $(B)/STAXTEST.816 $(B)/STAXSID.816 $(B)/STAXSFX.816 $(B)/STAXHOLD.816 $(B)/STAXSET.816
+TESTPROGS := $(B)/STAX-T.816 $(B)/STAX-S.816 $(B)/STAX-P.816 $(B)/STAXTEST.816 $(B)/STAXSID.816 $(B)/STAXSFX.816 $(B)/STAXHOLD.816 $(B)/STAXSET.816
 OOFS       = $(OO2SDK)/bin/oofs $(B)/$(NAME).OOF
 $(B)/$(NAME).OOF: $(APP)/COMMAND.816 $(TESTPROGS)
 	mkdir -p $(B)/bare/$(NAME).APP $(B)/noui/$(NAME).APP

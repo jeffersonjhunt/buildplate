@@ -1,0 +1,242 @@
+# The game on a gamepad, from the title to LINE STOP and out, in STAX-P: STAX-S, whose pieces come in a known order (L,
+# J, Z, I, T, O, S, ...), with F1 to F12 made into the pad's buttons by test/padkeys.c: F1 up, F2 down, F3 left, F4
+# right, F5 A, F6 B, F7 X, F9 and F10 the shoulders, F12 Start. test/play.test says where the well's cells are.
+
+fail stax: error
+wait STAX:/>
+usb STAX-P\r
+wait stax: ready
+sleep 1200
+
+# The d-pad moves the title's cursor, and A chooses: SETTINGS, and in it KEYS, the last row. A there asks for a key; the
+# pad has none to give, and B cancels. B twice more is the title again.
+key down f2
+sleep 50
+key up f2
+sleep 150
+key down f2
+sleep 50
+key up f2
+sleep 150
+pixel 203 379 FA0
+key down f5
+sleep 50
+key up f5
+sleep 1200
+pixel 123 97 FA0
+key down f1
+sleep 50
+key up f1
+sleep 150
+key down f5
+sleep 50
+key up f5
+sleep 150
+key down f5
+sleep 50
+key up f5
+sleep 150
+key down f7
+sleep 50
+key up f7
+sleep 150
+key down f6
+sleep 50
+key up f6
+sleep 150
+key down f6
+sleep 50
+key up f6
+sleep 150
+key down f6
+sleep 50
+key up f6
+sleep 1300
+pixel 203 379 FA0
+
+# Start starts a game, wherever the cursor is. A button the game doesn't use skips the card.
+key down f12
+sleep 50
+key up f12
+sleep 1800
+key down f7
+sleep 50
+key up f7
+sleep 4200
+
+# The L, turned right by A, slid to the wall and dropped by up: it stands, its foot to the right.
+key down f5
+sleep 50
+key up f5
+sleep 150
+key down f3
+sleep 600
+key up f3
+sleep 100
+key down f1
+sleep 50
+key up f1
+sleep 150
+pixel 253 413 B40
+pixel 253 381 B40
+pixel 269 413 B40
+pixel 269 397 211
+
+# The J, turned left by B: it stands, its foot to the left.
+key down f6
+sleep 50
+key up f6
+sleep 150
+key down f1
+sleep 50
+key up f1
+sleep 150
+pixel 317 413 35E
+pixel 317 381 35E
+pixel 301 413 35E
+pixel 301 397 211
+
+# A shoulder holds the Z.
+key down f9
+sleep 50
+key up f9
+sleep 150
+pixel 101 109 E31
+
+# Right held on the pad and the keyboard: the key let go, the pad's still slides the I to the wall.
+key down f4
+sleep 50
+key down right
+sleep 50
+key up right
+sleep 600
+key up f4
+sleep 100
+key down f1
+sleep 50
+key up f1
+sleep 150
+pixel 397 413 1BC
+
+# Left the other way about, with the T. Down takes it to the stack, where it locks by itself.
+key down left
+sleep 50
+key down f3
+sleep 50
+key up f3
+sleep 600
+key up left
+sleep 100
+key down f2
+sleep 2400
+key up f2
+sleep 100
+pixel 253 365 93D
+pixel 269 349 93D
+
+# Start pauses; B goes back to the game, and so does Start.
+key down f12
+sleep 50
+key up f12
+sleep 150
+pixel 251 165 FA0
+key down f6
+sleep 50
+key up f6
+sleep 400
+pixel 251 165 211
+sleep 3600
+key down f12
+sleep 50
+key up f12
+sleep 150
+pixel 251 165 FA0
+key down f12
+sleep 50
+key up f12
+sleep 400
+pixel 251 165 211
+sleep 3600
+
+# The other shoulder holds too: the Z comes back for the S (the O fell after the T).
+key down f10
+sleep 50
+key up f10
+sleep 150
+pixel 101 125 3B3
+
+# Up to the top: LINE STOP. Start there is the title.
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+key down f1
+sleep 50
+key up f1
+sleep 120
+sleep 1800
+pixel 218 200 F42
+key down f12
+sleep 50
+key up f12
+sleep 1300
+pixel 210 120 FA0
+pixel 203 335 FA0
+
+# Up from the top is QUIT. (A is let go after the last lines, which a key's change would cut in two.)
+key down f1
+sleep 50
+key up f1
+sleep 150
+key down f5
+wait refused 0
+key up f5
+wait STAX:/>
