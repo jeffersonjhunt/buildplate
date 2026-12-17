@@ -230,7 +230,7 @@ sleep 50
 key up esc
 sleep 150
 key down r
-sleep 50
+wait stax: can't save HISCORE.DAT
 key up r
 sleep 150
 sleep 3000
@@ -260,7 +260,6 @@ sleep 50
 key up esc
 sleep 150
 key down q
-wait stax: can't save HISCORE.DAT
 wait stax: ended
 key up q
 wait STAX:/>
