@@ -65,8 +65,12 @@ $(B)/STAXSID.816: test/staxsid.c | $(B)
 	$(OO2SDK)/bin/cl65 $(CFLAGS) -m $(B)/STAXSID.map -Ln $(B)/STAXSID.lbl -o $@ test/staxsid.c os.lib
 
 # STAXSFX: the effects on the card, by the game's own sound.c (test/sfx.test).
-$(B)/STAXSFX.816: test/staxsfx.c src/sound.c src/files.c $(HDR) | $(B)
-	$(OO2SDK)/bin/cl65 $(CFLAGS) -m $(B)/STAXSFX.map -Ln $(B)/STAXSFX.lbl -o $@ \
+# How long each effect is: the .wav files' names, and their samples (after a 44-byte head).
+$(B)/sfxwavs.h: $(wildcard audio/sfx/*.wav) | $(B)
+	for f in $^; do echo "{ \"$$(basename $$f .wav)\", $$(($$(wc -c < $$f) - 44)) },"; done > $@
+
+$(B)/STAXSFX.816: test/staxsfx.c src/sound.c src/files.c $(B)/sfxwavs.h $(HDR) | $(B)
+	$(OO2SDK)/bin/cl65 $(CFLAGS) -I$(B) -m $(B)/STAXSFX.map -Ln $(B)/STAXSFX.lbl -o $@ \
 		test/staxsfx.c src/sound.c src/files.c os.lib
 
 # STAXTEST natively, for fast iteration during development.

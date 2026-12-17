@@ -37,13 +37,16 @@ static unsigned tune[SONGS];            /* the card's handles, 0 for a song that
 static unsigned playing;                /* the handle of the one playing, 0 none */
 static int again;                       /* it has been started again already */
 
-/* The bank: each sample into the card's store, then the table, each definition with its sample's handle. */
+/* The bank: each sample into the card's store, then the table, with the handles of the samples its
+ * definitions name by number. */
 static int load_bank(void)
 {
     static unsigned long index[SFX_INDEX / 4];
     static unsigned char table[SFX_N * SFX_DEF];
+    static unsigned sample[SFX_N];      /* their handles */
+    unsigned char *p;
     unsigned char a[18];
-    unsigned fh, i, done, handle, ok;
+    unsigned fh, i, done, none, ok;
     unsigned long n;
 
     if (files_open("STAX.SFX", &fh)) return 0;
@@ -55,13 +58,20 @@ static int load_bank(void)
     a[9] = (unsigned char)(20000u >> 8);
     for (i = 0; ok && i < SFX_N; i++) {
         ok = fs_seek(fh, (long)index[2 * i], FSS_SET, &n) == 0
-             && snd_fload(SOP_SAMPLE_LOAD, a, sizeof a, fh, index[2 * i + 1], &handle, 0, &n) == 0;
-        table[i * SFX_DEF + SFX_DEF_SAMPLE] = (unsigned char)handle;
-        table[i * SFX_DEF + SFX_DEF_SAMPLE + 1] = (unsigned char)(handle >> 8);
+             && snd_fload(SOP_SAMPLE_LOAD, a, sizeof a, fh, index[2 * i + 1], &sample[i], 0, &n) == 0;
     }
     fs_close(fh);
+    for (i = 0; ok && i < SFX_N; i++) {
+        p = table + i * SFX_DEF + SFX_DEF_SAMPLE;
+        ok = p[0] < SFX_N && p[1] == 0;
+        if (ok) {
+            n = sample[p[0]];
+            p[0] = (unsigned char)n;
+            p[1] = (unsigned char)(n >> 8);
+        }
+    }
     memset(a, 0, 5);                                    /* from effect 0 */
-    return ok && snd_load(SOP_EFFECT_LOAD, a, 5, table, sizeof table, &handle, 0) == 0;
+    return ok && snd_load(SOP_EFFECT_LOAD, a, 5, table, sizeof table, &none, 0) == 0;
 }
 
 int sound_open(void)

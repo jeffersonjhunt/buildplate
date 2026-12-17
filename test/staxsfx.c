@@ -1,6 +1,7 @@
 /* staxsfx.c: STAXSFX, the effects on the sound card itself, by the game's own src/sound.c. Asks for each of the sixteen,
  * and for each checks that the card was heard (SOP_LEVELS) and that its voice was done (SEV_VOICE_DONE, the card's
- * event) when that sample is over: each effect plays its own sample, at its own rate, to its end.
+ * event) when that sample is over: each effect plays its own sample, at its own rate, to its end. How long that is
+ * comes from the .wav files in audio/sfx/, not from the bank (build/sfxwavs.h, which the Makefile writes).
  *
  * Then the rules of a frame: of two effects asked for, the one of the higher priority plays, and of two alike the first.
  *
@@ -8,11 +9,23 @@
  *
  * MIT licence: see TRADEMARKS.md. */
 #include <stdio.h>
+#include <string.h>
 #include <os.h>
 #include "files.h"
 #include "sound.h"
 
-#define SLACK 40                        /* ms: the release, and how often this looks */
+/* The .wav files, and the samples in each. */
+static const struct { const char *name; unsigned n; } wav[] = {
+#include "sfxwavs.h"
+};
+
+/* The effects, in the spec's order. */
+static const char *const order[SFX_N] = {
+    "move", "rotate", "hold", "hard-drop", "lock", "single", "double", "triple", "quad", "t-spin", "new-job",
+    "line-stop", "count", "go", "menu-move", "menu-select"
+};
+
+#define SLACK 12                        /* ms: the release, and how often this looks */
 
 /* Play what was asked for and wait for its voice to be done. The effect, or -1; its ms, and the loudest it was. */
 static int hear(unsigned long *ms, unsigned *loud)
@@ -42,27 +55,23 @@ static int hear(unsigned long *ms, unsigned *loud)
 
 int main(void)
 {
-    static unsigned long index[SFX_INDEX / 4];
     unsigned long ms = 0, want;
-    unsigned fh, n, i, loud, right = 0, rules = 0;
+    unsigned i, j, loud, right = 0, rules = 0;
     int got;
 
-    if (!files_find() || files_open("STAX.SFX", &fh) || fs_read(fh, index, SFX_INDEX, &n) || n != SFX_INDEX) {
-        printf("staxsfx: error: no bank\n");
-        return 1;
-    }
-    fs_close(fh);
-    if (!sound_open() || in_open(INK_SOUND, 0)) {
-        printf("staxsfx: error: no sound card\n");
+    if (!files_find() || !sound_open() || in_open(INK_SOUND, 0)) {
+        printf("staxsfx: error: no bundle or no sound card\n");
         return 1;
     }
     for (i = 0; i < SFX_N; i++) {
-        want = index[2 * i + 1] / 20;   /* 20,000 a second */
+        want = 0;
+        for (j = 0; j < sizeof wav / sizeof wav[0]; j++)
+            if (strcmp(wav[j].name, order[i]) == 0) want = wav[j].n / 20;   /* 20,000 a second */
         sound_effect(i);
         got = hear(&ms, &loud);
-        if (got == (int)i && ms + SLACK > want && ms < want + SLACK && loud > 0) right++;
+        if (got == (int)i && want > 0 && ms + SLACK > want && ms < want + SLACK && loud > 0) right++;
         else printf("WRONG: ");
-        printf("effect %u: %d done in %lu ms of %lu, level %u\n", i, got, ms, want, loud);
+        printf("effect %u %s: %d done in %lu ms of %lu, level %u\n", i, order[i], got, ms, want, loud);
     }
     sound_effect(SFX_LOCK);
     sound_effect(SFX_QUAD);
