@@ -6,7 +6,8 @@
  *
  * The effects are the card's sound bank, STAX.SFX (tools/mkbank.py says what is in it), loaded once. The card hands
  * out the voices; a song has both SIDs, so an effect is always the ES5503's. One of its voices is quiet beside a song,
- * so an effect takes two, one in each ear, and the songs are kept at half of what the card could give them.
+ * so an effect takes two, one in each ear, the whole mix is turned up by 2 dB, and the songs are kept well below what
+ * the card could give them.
  *
  * MIT licence: see TRADEMARKS.md. */
 #include <string.h>
@@ -78,6 +79,7 @@ static int load_bank(void)
 int sound_open(void)
 {
     static char name[] = "JOB00.SID";
+    unsigned char gain[2];
     unsigned i, fh;
     unsigned long n;
 
@@ -91,6 +93,12 @@ int sound_open(void)
         fs_close(fh);
     }
     sound_volume(10);
+    gain[0] = 0;                        /* the EQ's preamp; its bands stay flat */
+    gain[1] = 4;                        /* in half dB */
+    if (snd_cmd(SOP_EQ, gain, 2, 0, 0) == 0) {
+        gain[0] = 1;                    /* on, until the card is given back */
+        (void)snd_cmd(SOP_EQ_ON, gain, 1, 0, 0);
+    }
     have_bank = load_bank();
     return 1;
 }
@@ -160,7 +168,7 @@ void sound_volume(unsigned vol)
     unsigned char a[2];
     if (!have_card) return;
     a[0] = 0;                           /* the mix's source 0: the tunes */
-    a[1] = (unsigned char)(vol * 64 / 5);       /* 10 is 128, half: the effects must be heard over them */
+    a[1] = (unsigned char)(vol * 51 / 5);       /* 10 is 102: the effects must be heard over them */
     (void)snd_cmd(SOP_MIX, a, sizeof a, 0, 0);
 }
 

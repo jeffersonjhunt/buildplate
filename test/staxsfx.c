@@ -32,7 +32,7 @@ static const unsigned char at[SFX_N] = { 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 1, 
 
 #define SLACK 5                         /* ms over the sample: the release, and how often this looks. Never under. */
 
-#define BEHIND 56                       /* the most an effect may be below the loudest song: 13 dB (255 is 60) */
+#define BEHIND 38                       /* the most an effect may be below the loudest song: 9 dB (255 is 60) */
 
 /* The loudest each ear has been, from the level meter (SOP_LEVELS' last two). */
 static unsigned ear[2];
