@@ -18,14 +18,14 @@ NAME   := STAX
 SRC    := src/stax.c src/engine.c src/input.c src/sound.c src/files.c render/screen.c render/draw.c \
           engine/pieces.c engine/rng.c engine/board.c engine/srs.c engine/game.c
 # The headers the sheet's tool writes; the engine's tests need none of them, nor the tool.
-GENHDR := src/sheet.h src/sprpal.h
+GENHDR := src/sheet.h src/sprpal.h src/sfx.h
 ENGHDR := $(filter-out $(GENHDR),stax.h $(wildcard src/*.h engine/*.h))
 HDR    := $(ENGHDR) $(GENHDR) $(wildcard render/*.h)
 CFLAGS := -t oodos -O --warnings-as-errors -I. -Isrc -Irender
 B      := build
 APP    := $(B)/$(NAME).APP
 
-TESTS  := test/stax.test test/play.test test/job.test test/engine.test test/sid.test
+TESTS  := test/stax.test test/play.test test/job.test test/engine.test test/sid.test test/sfx.test test/held.test
 ENGINE := 1
 
 # STAXTEST: the engine test program, built from the engine's sources and test/staxtest.c.
@@ -64,6 +64,19 @@ $(B)/STAXTEST.816: $(STAXTEST_SRC) $(ENGHDR) | $(B)
 $(B)/STAXSID.816: test/staxsid.c | $(B)
 	$(OO2SDK)/bin/cl65 $(CFLAGS) -m $(B)/STAXSID.map -Ln $(B)/STAXSID.lbl -o $@ test/staxsid.c os.lib
 
+# STAXSFX: the effects on the card, by the game's own sound.c (test/sfx.test).
+# How long each effect is: the .wav files' names, and their samples (after a 44-byte head).
+$(B)/sfxwavs.h: $(wildcard audio/sfx/*.wav) | $(B)
+	for f in $^; do echo "{ \"$$(basename $$f .wav)\", $$(($$(wc -c < $$f) - 44)) },"; done > $@
+
+$(B)/STAXSFX.816: test/staxsfx.c src/sound.c src/files.c $(B)/sfxwavs.h $(HDR) | $(B)
+	$(OO2SDK)/bin/cl65 $(CFLAGS) -I$(B) -m $(B)/STAXSFX.map -Ln $(B)/STAXSFX.lbl -o $@ \
+		test/staxsfx.c src/sound.c src/files.c os.lib
+
+# STAXHOLD: holds the sound card, so that the game can't have it (test/held.test).
+$(B)/STAXHOLD.816: test/staxhold.c | $(B)
+	$(OO2SDK)/bin/cl65 $(CFLAGS) -o $@ test/staxhold.c os.lib
+
 # STAXTEST natively, for fast iteration during development.
 $(B)/staxtest: $(STAXTEST_SRC) $(ENGHDR) | $(B)
 	gcc -O2 -I. -Isrc -o $@ $(STAXTEST_SRC)
@@ -86,7 +99,7 @@ staxtest: $(B)/staxtest
 # STAX.APP, the game as it ships: one bundle, the program and everything it loads. To install it, copy it whole to a
 # folder, or to SYSTEM:/System/Commands to run it from anywhere.
 # It is emptied first, so that it holds nothing the game no longer has; the program goes in last, and stands for it.
-DATA   := $(B)/$(NAME).UI $(B)/$(NAME).FNT $(B)/$(NAME).SPR
+DATA   := $(B)/$(NAME).UI $(B)/$(NAME).FNT $(B)/$(NAME).SPR $(B)/$(NAME).SFX
 $(APP)/COMMAND.816: $(B)/$(NAME).816 $(DATA) $(B)/screens.stamp $(B)/sid.stamp
 	mkdir -p $(APP)
 	rm -f $(APP)/*
@@ -95,14 +108,15 @@ $(APP)/COMMAND.816: $(B)/$(NAME).816 $(DATA) $(B)/screens.stamp $(B)/sid.stamp
 
 # The test card: the SDK's OODOS card with a volume of our own, STAX:, big enough for the game and what is still to
 # come. It holds the bundle, the test programs beside it (they use its files), and two broken bundles: in BARE
-# one without the jobs' pictures and songs, but for half of job 1's picture and a song that jams, and in NOUI one without its data. The card starts in STAX:. (mkfs.oofs makes the volume afresh each time.)
+# one without the effects, the jobs' pictures and the songs, but for half of job 1's picture and a song that jams, and
+# in NOUI one without its data. The card starts in STAX:. (mkfs.oofs makes the volume afresh each time.)
 VOLSIZE   := 32M
-TESTPROGS := $(B)/STAX-T.816 $(B)/STAX-S.816 $(B)/STAXTEST.816 $(B)/STAXSID.816
+TESTPROGS := $(B)/STAX-T.816 $(B)/STAX-S.816 $(B)/STAXTEST.816 $(B)/STAXSID.816 $(B)/STAXSFX.816 $(B)/STAXHOLD.816
 OOFS       = $(OO2SDK)/bin/oofs $(B)/$(NAME).OOF
 $(B)/$(NAME).OOF: $(APP)/COMMAND.816 $(TESTPROGS)
 	mkdir -p $(B)/bare/$(NAME).APP $(B)/noui/$(NAME).APP
 	rm -f $(B)/bare/$(NAME).APP/* $(B)/noui/$(NAME).APP/*
-	cp $(APP)/COMMAND.816 $(APP)/$(NAME).* $(APP)/TITLE.SCR $(B)/bare/$(NAME).APP/
+	cp $(APP)/COMMAND.816 $(APP)/$(NAME).UI $(APP)/$(NAME).FNT $(APP)/$(NAME).SPR $(APP)/TITLE.SCR $(B)/bare/$(NAME).APP/
 	head -c 300000 $(APP)/BG01.SCR > $(B)/bare/$(NAME).APP/BG01.SCR
 	cp $(B)/sid/regs/JAM.SID $(B)/bare/$(NAME).APP/JOB01.SID
 	cp $(APP)/COMMAND.816 $(B)/noui/$(NAME).APP/
@@ -139,8 +153,17 @@ $(B)/assets.stamp: tools/mkuisheet.py tools/ooe_mock640.py tools/ooe_mock.py $(w
 	python3 tools/mkuisheet.py
 	touch $@
 
-$(B)/$(NAME).UI $(B)/$(NAME).FNT $(B)/$(NAME).SPR $(GENHDR): $(B)/assets.stamp
+$(B)/$(NAME).UI $(B)/$(NAME).FNT $(B)/$(NAME).SPR src/sheet.h src/sprpal.h: $(B)/assets.stamp
 	@test -s $@ || python3 tools/mkuisheet.py
+	@touch $@
+
+# The effects' bank, and their numbers.
+$(B)/bank.stamp: tools/mkbank.py tools/stax_sfx.py $(wildcard audio/sfx/*.wav) | $(B)
+	python3 tools/mkbank.py
+	touch $@
+
+$(B)/$(NAME).SFX src/sfx.h: $(B)/bank.stamp
+	@test -s $@ || python3 tools/mkbank.py
 	@touch $@
 
 run: $(B)/$(NAME).img

@@ -133,7 +133,17 @@ static void quit(void)
     if (replay) {
         printf("stax: -T score %lu sum %lu\n", (unsigned long)g.score, board_sum());
     } else {
-        printf("stax: ended, score %lu, tunes %u\n", (unsigned long)g.score, sound_tunes);
+        unsigned long n = 0;
+        unsigned i;
+        for (i = 0; i < SFX_N; i++) n += sound_effects[i];
+#ifdef STAX_SEED
+        /* The test build: how many of each effect, in sfx.h's order. */
+        printf("stax: sfx");
+        for (i = 0; i < SFX_N; i++) printf(" %u", sound_effects[i]);
+        printf("\n");
+#endif
+        printf("stax: ended, score %lu, effects %lu, refused %u, tunes %u\n", (unsigned long)g.score, n, sound_refused,
+               sound_tunes);
     }
     sound_close();
     in_close();
@@ -181,6 +191,7 @@ static void frame_title(void)
         resuming = 0;
         job_change = 0;
         pause_due = 0;
+        sound_effect(SFX_MENU_SELECT);
         enter(ST_JOBCARD);
     }
 }
@@ -217,6 +228,11 @@ static void frame_jobcard(void)
         entered = 1;
         loaded = 0;
         draw_sprites_hide(&scr);
+        if (job > 1) {
+            /* Now, not at the frame's end: it fills the card's load, and the new song starts after that. */
+            sound_effect(SFX_NEW_JOB);
+            sound_frame();
+        }
         if (screen_load(&scr, job_file("CARD", job)) == 0) {
             (void)draw_backdrop(&scr, 0, 0, 640, 480);
         } else {
@@ -272,6 +288,7 @@ static void frame_countdown(void)
     }
     if (frames_left <= 0) {
         if (resuming) draw_play();
+        sound_effect(SFX_GO);
         enter(ST_PLAYING);
         return;
     }
@@ -281,6 +298,7 @@ static void frame_countdown(void)
         b[0] = (char)('0' + frames_left / 60);
         b[1] = 0;
         (void)screen_text(&scr, 312, 200, C_VALUE, b);
+        sound_effect(SFX_COUNT);
     }
     frames_left--;
 }
@@ -321,12 +339,29 @@ static void callout_tick(void)
     if (callout_left > 0 && --callout_left == 0) (void)draw_callout_clear(&scr);
 }
 
-/* One engine step, and what its events mean for the well and the callout. Returns the events. */
+/* The step's effect: what it did that matters most. */
+static void step_effect(void)
+{
+    static const unsigned char clears[5] = { SFX_LOCK, SFX_SINGLE, SFX_DOUBLE, SFX_TRIPLE, SFX_QUAD };
+    uint32_t ev = g.events;
+
+    if (ev & EV_GAMEOVER)    sound_effect(SFX_LINE_STOP);
+    else if (ev & EV_TSPIN)  sound_effect(SFX_T_SPIN);
+    else if (ev & EV_CLEAR)  sound_effect(clears[g.clear_count]);
+    else if (ev & EV_HARD)   sound_effect(SFX_HARD_DROP);
+    else if (ev & EV_LOCK)   sound_effect(SFX_LOCK);
+    else if (ev & EV_HOLD)   sound_effect(SFX_HOLD);
+    else if (ev & EV_ROTATE) sound_effect(SFX_ROTATE);
+    else if (ev & EV_SHIFT)  sound_effect(SFX_MOVE);
+}
+
+/* One engine step, and what its events mean for the well, the callout and the sound. Returns the events. */
 static uint32_t step(uint32_t held, uint32_t pressed)
 {
     game_step(&g, held, pressed);
     if (g.events & EV_LOCK) well_lock(&scr, &g);
     if (g.events & (EV_CLEAR | EV_TSPIN)) callout();
+    step_effect();
     return g.events;
 }
 
@@ -408,6 +443,7 @@ static void frame_paused(void)
     if (pressed & ACT_QUIT) {
         quit();
     } else if (pressed & ACT_RESTART) {
+        sound_effect(SFX_MENU_SELECT);
         enter(ST_TITLE);
     } else if (pressed & ACT_PAUSE) {
         g.state = 0;
@@ -438,7 +474,10 @@ static void frame_over(void)
         }
     }
     if (pressed & ACT_QUIT) quit();
-    if (pressed & ACT_RESTART) enter(ST_TITLE);
+    if (pressed & ACT_RESTART) {
+        sound_effect(SFX_MENU_SELECT);
+        enter(ST_TITLE);
+    }
 }
 
 /* ---- The -T replay: the fixed script, one engine step a frame, with no real time and no drawing, so its final score
@@ -501,6 +540,7 @@ int main(void)
         case ST_PAUSED:    frame_paused(); break;
         default:           frame_over(); break;
         }
+        sound_frame();
         (void)screen_flip(&scr);
     }
 }

@@ -7,4 +7,4 @@ Reference sound for One Off Stax, made by [../tools/](../tools/) (`mkreference.p
   the exact reference is `sidtrack.play()`'s register writes. Styles, tempos and keys are in
   [../spec.md](../spec.md), "Jobs: backdrops and songs".
 - `sfx/<effect>.wav`: the sixteen effects, samples for the sound card's bank (played on its ES5503), 8-bit unsigned
-  at 20,000 Hz, every byte 1–255. `mkbank.py` (B9) packs them into `STAX.SFX`. About 112 KB in all.
+  at 20,000 Hz, every byte 1–255. `mkbank.py` packs them into `STAX.SFX`. About 112 KB in all.

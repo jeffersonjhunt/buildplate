@@ -1,0 +1,9 @@
+# The sixteen effects on the sound card: STAXSFX plays each from the game's bank, times and
+# hears it, beside the songs' loudness, and checks its priority.
+fail staxsfx: error
+fail WRONG
+wait STAX:/>
+usb STAXSFX\r
+# The songs take two minutes of the machine's time: half of them first, as each wait has a limit of its own.
+wait song 5: level
+wait staxsfx: 16 effects right, 0 wrong
