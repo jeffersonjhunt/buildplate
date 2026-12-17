@@ -559,7 +559,7 @@ static void frame_over(void)
     }
     if (over_rows < 21) return;         /* not before it is: a late tap may be R or Q */
     if (pressed & ACT_QUIT) quit();
-    if (pressed & ACT_RESTART) {
+    if (pressed & (ACT_RESTART | MK_START)) {
         sound_effect(SFX_MENU_SELECT);
         restart();
     }

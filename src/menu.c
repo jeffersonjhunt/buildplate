@@ -1,6 +1,7 @@
 /* menu.c: the menus and the settings' pages. Their places and colours are tools/ooe_mock640.py's.
  *
- * The arrows, Enter, Space and Esc work them, whatever keys the player has given the game's actions.
+ * The arrows, Enter, Space and Esc work them, whatever keys the player has given the game's actions; on a gamepad, the
+ * d-pad, A and B.
  *
  * MIT licence: see TRADEMARKS.md. */
 #include <string.h>
@@ -50,6 +51,7 @@ int menu_title(struct screen *s, int show, uint32_t pressed, unsigned *job)
         (void)draw_footer(s, foot);
     }
     if (pressed & ACT_QUIT) return MENU_QUIT;
+    if (pressed & MK_START) return chose(MENU_START);
     if (pressed & MK_OK) return chose(what[cur]);
     if (move(&cur, 4, pressed)) changed = 1;
     if (cur < 2 && pressed & (MK_LEFT | MK_RIGHT)) {
@@ -371,7 +373,7 @@ int menu_settings(struct screen *s, int show, uint32_t pressed)
         return MENU_NONE;
     }
     if (asking) {
-        if (input_key == 0) return MENU_NONE;
+        if (input_key == 0 && !(pressed & MK_BACK)) return MENU_NONE;   /* the pad's B cancels; no other button does */
         asking = 0;
         if (!(pressed & MK_BACK)) give_key(input_key);
         sound_effect(SFX_MENU_SELECT);
