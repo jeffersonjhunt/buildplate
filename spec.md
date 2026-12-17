@@ -430,7 +430,7 @@ pixel for pixel, with its coordinates and colours.
 - On lock: the piece's 4 cells. On line clear: the flash (the cleared rows filled `$FFF`) for 6 frames, then the row
   shift. Logic never waits for either.
 - HUD: redraw OUTPUT, JOB and LAYERS only when `events` says they changed. The header's HI is the best score there is,
-  the game's own once it is past it; it follows a frame after the lock, whose own frame has the most to draw already.
+  the game's own once it is past it.
 - Callout ("TRIPLE", "T-SPIN DOUBLE", "QUAD B2B", "COMBO 3") cleared after 60 frames.
 - Pause (the owner, 2026-12-16, stax issue 10): the job's dimmed picture fills the screen, with LINE HOLD and the keys
   over it. The panels, the well and the sprites are not shown (no pause-scumming). A resume's countdown has the play

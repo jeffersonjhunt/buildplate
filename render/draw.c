@@ -26,7 +26,6 @@
 
 /* The high score in the header: the best there is, the game's own once it is past it. */
 static uint32_t hi;
-static int hi_due;                      /* it is past it: the header says so a frame later */
 
 /* The flash running in the well's bitmap: frames left, and the rows in sight it covers, bottom up. */
 static int flash_left;
@@ -349,7 +348,6 @@ unsigned draw_footer(struct screen *s, const char *keys)
 void draw_set_hi(uint32_t score)
 {
     hi = score;
-    hi_due = 0;
 }
 
 /* The high score in the header, over the last one. */
@@ -369,23 +367,14 @@ static unsigned draw_value(struct screen *s, unsigned y, unsigned fg, const char
     return e;
 }
 
-/* The header's high score, up to the game's. */
-static unsigned raise_hi(struct screen *s, const struct game *g)
-{
-    hi = g->score;
-    hi_due = 0;
-    return draw_hi(s);
-}
-
 static unsigned draw_hud(struct screen *s, const struct game *g, uint32_t events)
 {
     char b[10];
     unsigned e = 0;
-    if (events & EV_LOCK) {
-        e = draw_value(s, 228, C_TEXT, digits(b, g->score, 8));
-        hi_due = g->score > hi;         /* not now: a lock's frame has enough to draw */
-    } else if (hi_due) {
-        e = raise_hi(s, g);
+    if (events & EV_LOCK)         e = draw_value(s, 228, C_TEXT, digits(b, g->score, 8));
+    if (!e && events & EV_LOCK && g->score > hi) {
+        hi = g->score;
+        e = draw_hi(s);
     }
     if (!e && events & EV_NEWJOB) e = draw_value(s, 284, C_VALUE, job_text(b, g));
     if (!e && events & EV_CLEAR)  e = draw_value(s, 340, C_TEXT, lines_text(b, g));
@@ -499,7 +488,6 @@ unsigned draw_line_stop(struct screen *s, const struct game *g, int new_hi)
     unsigned e;
 
     e = draw_box(s, FRAME_STOP_Y, FRAME_STOP_W, FRAME_STOP_CAP, 0, 2, C_ALERT, 212, 148, 193);
-    if (!e && g->score > hi) e = raise_hi(s, g);        /* the last lock's */
     if (!e) e = draw_centred(s, 320, 170, C_ALERT, "LINE STOP");
     if (!e) e = screen_text(s, 236, 202, C_LABEL, "OUTPUT");
     if (!e) e = screen_text(s, 236, 220, C_VALUE, digits(b, g->score, 8));
