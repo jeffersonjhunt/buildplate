@@ -9,7 +9,7 @@ wait stax: ready
 sleep 1200
 
 # The d-pad moves the title's cursor, and A chooses: SETTINGS, and in it KEYS, the last row. A there asks for a key; the
-# pad has none to give, and B cancels. B twice more is the title again.
+# pad has none to give: X does nothing, and B cancels. B twice more is the title again.
 key down f2
 sleep 50
 key up f2
@@ -32,18 +32,23 @@ key down f5
 sleep 50
 key up f5
 sleep 150
+pixel 323 89 311
 key down f5
 sleep 50
 key up f5
 sleep 150
+pixel 323 89 FA0
 key down f7
 sleep 50
 key up f7
 sleep 150
+pixel 323 89 FA0
 key down f6
 sleep 50
 key up f6
 sleep 150
+pixel 323 89 311
+pixel 371 89 FA0
 key down f6
 sleep 50
 key up f6
@@ -62,7 +67,9 @@ sleep 1800
 key down f7
 sleep 50
 key up f7
-sleep 4200
+sleep 400
+pixel 301 109 B40
+sleep 3800
 
 # The L, turned right by A, slid to the wall and dropped by up: it stands, its foot to the right.
 key down f5
