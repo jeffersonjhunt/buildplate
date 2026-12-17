@@ -4,4 +4,6 @@ fail staxsfx: error
 fail WRONG
 wait STAX:/>
 usb STAXSFX\r
+# The songs take two minutes of the machine's time: half of them first, as each wait has a limit of its own.
+wait song 5: level
 wait staxsfx: 16 effects right, 0 wrong
