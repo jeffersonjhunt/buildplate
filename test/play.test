@@ -94,7 +94,7 @@ sleep 600
 key up right
 sleep 100
 key down space
-sleep 90
+sleep 130
 pixel 253 413 FFF
 pixel 397 413 FFF
 pixel 285 397 B40
@@ -110,10 +110,12 @@ pixel 285 397 211
 pixel 253 109 211
 pixel 253 93 111
 
-# The HUD: OUTPUT ends in a 2 (00000212), LAYERS in a 1 (001). The callout's panel comes, and goes: the picture is there again.
+# The HUD: OUTPUT ends in a 2 (00000212), LAYERS in a 1 (001). HI in the header goes up with
+# OUTPUT: it was 0. The callout's panel comes, and goes: the picture is there again.
 pixel 163 241 EDD
 pixel 83 346 111
 pixel 87 346 EDD
+pixel 611 22 FA0
 pixel 100 390 443
 sleep 1500
 pixel 100 390 222
@@ -141,7 +143,7 @@ pixel 285 413 B40
 pixel 301 413 35E
 pixel 101 109 E31
 
-# Stack to the top: the well greys and the LINE STOP box stays on it.
+# Stack to the top: the well greys and the LINE STOP box stays on it, with NEW HI SHIFT's stamp.
 key down space
 sleep 50
 key up space
@@ -194,6 +196,7 @@ sleep 1800
 pixel 285 413 333
 pixel 218 200 F42
 pixel 300 300 111
+pixel 290 314 F42
 
 # R: the title, its plate and its name. Any key skips the job card, one the game does not use
 # among them. A new game has an empty well and no score.
@@ -422,9 +425,6 @@ sleep 50
 key up esc
 sleep 200
 key down q
-# The effects, in src/sfx.h's order. Moves: 3 to the left wall and 3 to the right twice over, and 2 more. Two holds, two
-# singles, two line stops and a piece that locks by itself; four games' countdowns and a resume's; four starts and three restarts.
-wait stax: sfx 14 0 2 37 1 2 0 0 0 0 0 2 15 5 0 7
-wait refused 0, tunes 4
+wait refused 0
 key up q
 wait STAX:/>

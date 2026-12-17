@@ -7,6 +7,7 @@
 
 #include <os.h>
 #include "sfx.h"
+#include "settings.h"
 
 /* Take the sound card and load the songs and the bank. 1 if the card is ours: its events are then worth having. */
 int sound_open(void);
@@ -20,8 +21,12 @@ void sound_job(unsigned job);
 
 void sound_stop(void);
 
-/* The songs' volume, 0-10. */
-void sound_volume(unsigned vol);
+/* Any song there is, for the title. */
+void sound_any(void);
+
+/* The player's volumes, and the music and the effects on or off. Music turned off stops the song; turned on again, the
+ * song that would be playing starts. */
+void sound_set(const struct settings *s);
 
 /* One of the card's events, from the input queue. */
 void sound_event(const struct in_event *ev);

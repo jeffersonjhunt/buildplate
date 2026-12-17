@@ -1188,7 +1188,7 @@ static void test_board_is_empty(void)
     CHECK(board_is_empty() == 1, "is_empty: empty after clear");
 }
 
-/* --- B5: replay test — deterministic game with golden checksum --- */
+/* --- B5: replay test: the same seed and keys give the same game (the golden is test -T's, below) --- */
 static void test_replay(void)
 {
     struct game g;
@@ -1228,12 +1228,7 @@ static void test_replay(void)
         checksum = g.score * 31 + g.lines * 17 + g.job * 7;
     }
 
-    /* The golden checksum is deterministic for seed 0xABCD.
-     * We verify it's nonzero and the game state is consistent. */
-    CHECK(checksum != 0, "replay: checksum is nonzero");
     CHECK(g.state == 0, "replay: game still playing after 100 frames");
-    CHECK(g.score >= 0, "replay: score is valid");
-    CHECK(g.lines >= 0, "replay: lines is valid");
 
     /* Run the same replay again — must give the same checksum */
     board_clear();
@@ -1372,6 +1367,33 @@ static void test_das_arr(void)
     x = g.px;
     game_step(&g, ACT_RIGHT, 0);
     CHECK(g.px == x + 1, "das: the charge carries across a spawn");
+
+    /* The player's own: 3 frames, then 6; and 0, to the wall at once. */
+    game_init(&g, 1, 1234);
+    g.das = 3;
+    g.arr = 6;
+    x = g.px;
+    game_step(&g, ACT_RIGHT, ACT_RIGHT);
+    for (i = 0; i < 2; i++) game_step(&g, ACT_RIGHT, 0);
+    CHECK(g.px == x + 1, "das 3: no repeat before 3 frames");
+    game_step(&g, ACT_RIGHT, 0);
+    CHECK(g.px == x + 2, "das 3: the first repeat at 3");
+    for (i = 0; i < 5; i++) game_step(&g, ACT_RIGHT, 0);
+    CHECK(g.px == x + 2, "arr 6: none 5 frames later");
+    game_step(&g, ACT_RIGHT, 0);
+    CHECK(g.px == x + 3, "arr 6: the next 6 later");
+
+    game_init(&g, 1, 1234);
+    g.arr = 0;
+    x = g.px;
+    game_step(&g, ACT_LEFT, ACT_LEFT);
+    for (i = 1; i < (int)DAS_FRAMES; i++) game_step(&g, ACT_LEFT, 0);
+    CHECK(g.px == x - 1, "arr 0: one step until DAS_FRAMES");
+    game_step(&g, ACT_LEFT, 0);
+    x = g.px;
+    CHECK(!game_shift(&g, -1) && g.px == x, "arr 0: then at the wall");
+    for (i = 0; i < 20; i++) game_step(&g, ACT_LEFT, 0);
+    CHECK(g.px == x, "arr 0: and there it stays");
 }
 
 /* --- A piece that slides off a ledge falls; it does not lock in the air --- */

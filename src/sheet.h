@@ -49,10 +49,12 @@
 #define FRAME_STOP_W  216u
 #define FRAME_STOP_CAP  16u
 
-/* the stamp */
-#define STAMP_HI_X  200u
-#define STAMP_HI_Y  160u
-#define STAMP_HI_W  200u
-#define STAMP_HI_H  20u
+/* the NEW HI SHIFT stamp, with the frames' key round it, and its place on the screen */
+#define STAMP_HI_X  0u
+#define STAMP_HI_Y  96u
+#define STAMP_HI_W  215u
+#define STAMP_HI_H  48u
+#define STAMP_HI_AT_X  207u
+#define STAMP_HI_AT_Y  289u
 
 #endif

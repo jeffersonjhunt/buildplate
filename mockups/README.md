@@ -12,6 +12,8 @@ Every screen of One Off Stax, rendered pixel for pixel for screen type 7 (direct
 | Pause (LINE HOLD) | [png/screen-pause.png](png/screen-pause.png) | [Pause.dc.html](Pause.dc.html) |
 | Game over (LINE STOP) | [png/screen-gameover.png](png/screen-gameover.png) | [GameOver.dc.html](GameOver.dc.html) |
 | Settings | [png/screen-settings.png](png/screen-settings.png) | [Settings.dc.html](Settings.dc.html) |
+| Settings: speed | [png/screen-speed.png](png/screen-speed.png) | [Settings.dc.html](Settings.dc.html) |
+| Settings: keys | [png/screen-keys.png](png/screen-keys.png) | [Settings.dc.html](Settings.dc.html) |
 | The ten jobs' backdrops | [../art/backdrops/](../art/backdrops/) | [Backdrops.dc.html](Backdrops.dc.html) |
 | Name, palette, art direction | [png/names.png](png/names.png) (the first draft's title plates) | [Main.dc.html](Main.dc.html) |
 

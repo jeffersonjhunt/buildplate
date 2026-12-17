@@ -24,6 +24,9 @@
 /* A row, 0-20, in the well's bitmap. */
 #define ROW_Y(r)  ((unsigned)((TOP - (r)) * 16))
 
+/* The high score in the header: the best there is, the game's own once it is past it. */
+static uint32_t hi;
+
 /* The flash running in the well's bitmap: frames left, and the rows in sight it covers, bottom up. */
 static int flash_left;
 static int flash_n;
@@ -62,13 +65,13 @@ unsigned draw_backdrop(struct screen *s, unsigned x, unsigned y, unsigned w, uns
     return copy_to_back(s, s->drop, x, y, x, y, w, h);
 }
 
-/* One of the sheet's frame ends to the back: its key pixels, outside the rounded corners, are left out. */
-static unsigned blit_frame(struct screen *s, unsigned sy, unsigned dx, unsigned dy, unsigned w, unsigned h)
+/* Part of the sheet to the back, but for its key pixels: those outside a frame's rounded corners, or round the stamp. */
+static unsigned blit_key(struct screen *s, unsigned sx, unsigned sy, unsigned dx, unsigned dy, unsigned w, unsigned h)
 {
     unsigned char a[24];
     memset(a, 0, sizeof a);
     *(unsigned *)(a + 0) = s->sheet;
-    *(unsigned *)(a + 2) = FRAME_X;
+    *(unsigned *)(a + 2) = sx;
     *(unsigned *)(a + 4) = sy;
     *(unsigned *)(a + 8) = dx;
     *(unsigned *)(a + 10) = dy;
@@ -248,7 +251,7 @@ static unsigned draw_next(struct screen *s, const struct game *g)
 /* ---- Text, panels, the HUD ---- */
 
 /* v as decimal in `width` digits, zeros in front. buf holds width + 1. */
-static char *digits(char *buf, uint32_t v, int width)
+char *digits(char *buf, uint32_t v, int width)
 {
     buf[width] = 0;
     while (width > 0) {
@@ -269,7 +272,7 @@ static char *lines_text(char *buf, const struct game *g)
     return digits(buf, g->lines, g->lines > 999 ? 4 : 3);
 }
 
-static unsigned text_centred(struct screen *s, unsigned mid, unsigned y, unsigned fg, const char *str)
+unsigned draw_centred(struct screen *s, unsigned mid, unsigned y, unsigned fg, const char *str)
 {
     return screen_text(s, mid - (unsigned)strlen(str) * 8, y, fg, str);
 }
@@ -280,44 +283,79 @@ static unsigned draw_box(struct screen *s, unsigned sy, unsigned w, unsigned cap
                          unsigned px, unsigned x, unsigned y, unsigned h)
 {
     unsigned mid = h - 2 * cap, e;
-    e = blit_frame(s, sy, x, y, w, cap);
-    if (!e) e = blit_frame(s, sy + cap, x, y + h - cap, w, cap);
+    e = blit_key(s, FRAME_X, sy, x, y, w, cap);
+    if (!e) e = blit_key(s, FRAME_X, sy + cap, x, y + h - cap, w, cap);
     if (!e) e = draw_fill(s, x + inset, y + cap, w - 2 * inset, mid, C_PANEL);
     if (!e) e = draw_fill(s, x + 6, y + cap, line, mid, px);
     if (!e) e = draw_fill(s, x + w - 6 - line, y + cap, line, mid, px);
     return e;
 }
 
-/* A side panel, its label cut into the line. */
+/* The play screen's foot: which keys to press. */
+static const char *play_keys = "";
+
+void draw_set_keys(const char *keys)
+{
+    play_keys = keys;
+}
+
+/* A label cut into a panel's line. */
+static unsigned draw_label(struct screen *s, unsigned x, unsigned y, const char *label)
+{
+    unsigned e = draw_fill(s, x + 12, y, (unsigned)strlen(label) * 16 + 9, 14, C_PANEL);
+    if (!e) e = screen_text(s, x + 16, y, C_ACCENT, label);
+    return e;
+}
+
+/* A side panel. */
 static unsigned draw_panel(struct screen *s, unsigned x, unsigned y, unsigned h, const char *label)
 {
     unsigned e;
     e = draw_box(s, FRAME_SIDE_Y, FRAME_SIDE_W, FRAME_SIDE_CAP, 2, 1, C_LINE, x, y, h);
-    if (!e && label) {
-        e = draw_fill(s, x + 12, y, (unsigned)strlen(label) * 16 + 9, 14, C_PANEL);
-        if (!e) e = screen_text(s, x + 16, y, C_ACCENT, label);
-    }
+    if (!e && label) e = draw_label(s, x, y, label);
     return e;
 }
 
-#define KEYS_PLAY "ESC PAUSE   C HOLD   SPACE DROP"
+/* A panel of any width: a side panel's corners, and fills between them. */
+unsigned draw_wide_panel(struct screen *s, unsigned x, unsigned y, unsigned w, unsigned h, const char *label)
+{
+    const unsigned c = FRAME_SIDE_CAP, right = FRAME_X + FRAME_SIDE_W - FRAME_SIDE_CAP;
+    unsigned e;
+    e = blit_key(s, FRAME_X, FRAME_SIDE_Y, x, y, c, c);
+    if (!e) e = blit_key(s, right, FRAME_SIDE_Y, x + w - c, y, c, c);
+    if (!e) e = blit_key(s, FRAME_X, FRAME_SIDE_Y + c, x, y + h - c, c, c);
+    if (!e) e = blit_key(s, right, FRAME_SIDE_Y + c, x + w - c, y + h - c, c, c);
+    if (!e) e = draw_fill(s, x + c, y + 2, w - 2 * c, h - 4, C_PANEL);
+    if (!e) e = draw_fill(s, x + 2, y + c, w - 4, h - 2 * c, C_PANEL);
+    if (!e) e = draw_fill(s, x + c, y + 6, w - 2 * c, 1, C_LINE);
+    if (!e) e = draw_fill(s, x + c, y + h - 7, w - 2 * c, 1, C_LINE);
+    if (!e) e = draw_fill(s, x + 6, y + c, 1, h - 2 * c, C_LINE);
+    if (!e) e = draw_fill(s, x + w - 7, y + c, 1, h - 2 * c, C_LINE);
+    if (!e) e = draw_label(s, x, y, label);
+    return e;
+}
 
-static unsigned draw_footer(struct screen *s, const char *keys)
+
+unsigned draw_footer(struct screen *s, const char *keys)
 {
     unsigned e;
     e = draw_fill(s, 0, 448, 640, 32, C_PANEL);
     if (!e) e = draw_fill(s, 0, 448, 640, 1, C_LINE);
-    if (!e) e = text_centred(s, 320, 457, C_LABEL, keys);
+    if (!e) e = draw_centred(s, 320, 457, C_LABEL, keys);
     return e;
 }
 
-unsigned draw_title(struct screen *s)
+void draw_set_hi(uint32_t score)
 {
-    unsigned e = draw_backdrop(s, 0, 0, 640, 480);
-    /* In the menu's panel, until the menu (B10). */
-    if (!e) e = text_centred(s, 320, 354, C_TEXT, "PRESS SPACE");
-    if (!e) e = text_centred(s, 320, 380, C_TEXT, "TO START");
-    if (!e) e = draw_footer(s, "Q QUIT");
+    hi = score;
+}
+
+/* The high score in the header, over the last one. */
+static unsigned draw_hi(struct screen *s)
+{
+    char b[10];
+    unsigned e = draw_fill(s, 496, 9, 128, 16, C_PANEL);
+    if (!e) e = screen_text(s, 496, 9, C_VALUE, digits(b, hi, 8));
     return e;
 }
 
@@ -334,8 +372,23 @@ static unsigned draw_hud(struct screen *s, const struct game *g, uint32_t events
     char b[10];
     unsigned e = 0;
     if (events & EV_LOCK)         e = draw_value(s, 228, C_TEXT, digits(b, g->score, 8));
+    if (!e && events & EV_LOCK && g->score > hi) {
+        hi = g->score;
+        e = draw_hi(s);
+    }
     if (!e && events & EV_NEWJOB) e = draw_value(s, 284, C_VALUE, job_text(b, g));
     if (!e && events & EV_CLEAR)  e = draw_value(s, 340, C_TEXT, lines_text(b, g));
+    return e;
+}
+
+unsigned draw_header(struct screen *s)
+{
+    unsigned e = draw_fill(s, 0, 0, 640, 31, C_PANEL);
+    if (!e) e = draw_fill(s, 0, 31, 640, 1, C_LINE);
+    if (!e) e = copy_to_back(s, s->sheet, PLATE24_X, PLATE24_Y, 16, 4, PLATE24_W, PLATE24_H);
+    if (!e) e = copy_to_back(s, s->sheet, NAME_X, NAME_Y, 16 + PLATE24_W + 10, 9, NAME_W, NAME_H);
+    if (!e) e = screen_text(s, 448, 9, C_LABEL, "HI");
+    if (!e) e = draw_hi(s);
     return e;
 }
 
@@ -345,12 +398,7 @@ static unsigned draw_chrome(struct screen *s)
 
     /* The job's picture, whole; and the header over it */
     e = draw_backdrop(s, 0, 0, 640, 480);
-    if (!e) e = draw_fill(s, 0, 0, 640, 31, C_PANEL);
-    if (!e) e = draw_fill(s, 0, 31, 640, 1, C_LINE);
-    if (!e) e = copy_to_back(s, s->sheet, PLATE24_X, PLATE24_Y, 16, 4, PLATE24_W, PLATE24_H);
-    if (!e) e = copy_to_back(s, s->sheet, NAME_X, NAME_Y, 16 + PLATE24_W + 10, 9, NAME_W, NAME_H);
-    if (!e) e = screen_text(s, 448, 9, C_LABEL, "HI");
-    if (!e) e = screen_text(s, 496, 9, C_VALUE, "00000000");
+    if (!e) e = draw_header(s);
 
     if (!e) e = draw_panel(s, 32, 80, 80, "HOLD");
     if (!e) e = draw_panel(s, 32, 176, 192, "SHIFT");
@@ -362,7 +410,7 @@ static unsigned draw_chrome(struct screen *s)
     /* The well's frame */
     if (!e) e = draw_box(s, FRAME_WELL_Y, FRAME_WELL_W, FRAME_WELL_CAP, 2, 1, C_LINE, 224, 64, 368);
 
-    if (!e) e = draw_footer(s, KEYS_PLAY);
+    if (!e) e = draw_footer(s, play_keys);
     return e;
 }
 
@@ -393,7 +441,7 @@ static void cell_sprite(struct screen *s, unsigned n, unsigned image, int c, int
     else screen_sprite(s, n, image, WEL_X(c), WEL_Y(r), 3, pal);
 }
 
-void draw_sprites(struct screen *s, const struct game *g, int ghost_y)
+void draw_sprites(struct screen *s, const struct game *g, int ghost_y, int ghost)
 {
     int i;
     unsigned pal = (unsigned)(g->type - 1);   /* the piece's image, and its palette group */
@@ -401,7 +449,7 @@ void draw_sprites(struct screen *s, const struct game *g, int ghost_y)
         int c = g->px + SHAPES[g->type][g->rot][i].dx;
         int dy = SHAPES[g->type][g->rot][i].dy;
         cell_sprite(s, (unsigned)i, pal, c, g->py + dy, pal);
-        cell_sprite(s, (unsigned)i + 4, 7, c, ghost_y + dy, pal);
+        cell_sprite(s, (unsigned)i + 4, 7, c, ghost ? ghost_y + dy : ROWS + 1, pal);
     }
 }
 
@@ -416,27 +464,14 @@ void draw_sprites_hide(struct screen *s)
 unsigned draw_callout(struct screen *s, const char *line1, const char *line2)
 {
     unsigned e = draw_panel(s, 32, 384, 48, 0);
-    if (!e) e = text_centred(s, 120, 391, C_VALUE, line1);
-    if (!e) e = text_centred(s, 120, 409, C_TEXT, line2);
+    if (!e) e = draw_centred(s, 120, 391, C_VALUE, line1);
+    if (!e) e = draw_centred(s, 120, 409, C_TEXT, line2);
     return e;
 }
 
 unsigned draw_callout_clear(struct screen *s)
 {
     return draw_backdrop(s, 32, 384, 176, 48);
-}
-
-unsigned draw_pause(struct screen *s)
-{
-    unsigned e = draw_backdrop(s, 0, 0, 640, 480);
-    /* A dark edge all round, for the bright pictures: job 9's sun is nearly the words' own colour. */
-    if (!e) e = text_centred(s, 318, 158, C_PANEL, "LINE HOLD");
-    if (!e) e = text_centred(s, 322, 158, C_PANEL, "LINE HOLD");
-    if (!e) e = text_centred(s, 318, 162, C_PANEL, "LINE HOLD");
-    if (!e) e = text_centred(s, 322, 162, C_PANEL, "LINE HOLD");
-    if (!e) e = text_centred(s, 320, 160, C_VALUE, "LINE HOLD");
-    if (!e) e = draw_footer(s, "ESC RESUME   R RESTART   Q QUIT");
-    return e;
 }
 
 unsigned draw_resume(struct screen *s, const struct game *g)
@@ -447,13 +482,13 @@ unsigned draw_resume(struct screen *s, const struct game *g)
     return e;
 }
 
-unsigned draw_line_stop(struct screen *s, const struct game *g)
+unsigned draw_line_stop(struct screen *s, const struct game *g, int new_hi)
 {
     char b[10];
     unsigned e;
 
     e = draw_box(s, FRAME_STOP_Y, FRAME_STOP_W, FRAME_STOP_CAP, 0, 2, C_ALERT, 212, 148, 193);
-    if (!e) e = text_centred(s, 320, 170, C_ALERT, "LINE STOP");
+    if (!e) e = draw_centred(s, 320, 170, C_ALERT, "LINE STOP");
     if (!e) e = screen_text(s, 236, 202, C_LABEL, "OUTPUT");
     if (!e) e = screen_text(s, 236, 220, C_VALUE, digits(b, g->score, 8));
     if (!e) e = screen_text(s, 236, 246, C_LABEL, "JOB");
@@ -462,6 +497,7 @@ unsigned draw_line_stop(struct screen *s, const struct game *g)
     if (!e) e = screen_text(s, 236, 266, C_LABEL, "LAYERS");
     (void)lines_text(b, g);
     if (!e) e = screen_text(s, 404 - (unsigned)strlen(b) * 16, 266, C_TEXT, b);
+    if (!e && new_hi) e = blit_key(s, STAMP_HI_X, STAMP_HI_Y, STAMP_HI_AT_X, STAMP_HI_AT_Y, STAMP_HI_W, STAMP_HI_H);
     if (!e) e = draw_footer(s, "R RESTART   Q QUIT");
     return e;
 }

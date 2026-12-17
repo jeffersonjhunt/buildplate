@@ -610,7 +610,7 @@ def scr_title(bg):
         if sel:
             text(img, 200, y, ">", AMBER)
     text(img, 224 + tw("JOB "), 356, "01", AMBER)
-    text(img, 224 + tw("JOB 01 "), 356, "<>", LINE)
+    text(img, 224 + tw("JOB 01 "), 356, "<>", DIM)
     footer(img, "HI SHIFT 00184200   (C) 2026 OOE")
     return img
 
@@ -625,18 +625,22 @@ def scr_play(bg, active=("T", 4, 3, 10), action=None, flash_rows=()):
     return img
 
 
+def edged(img, x, y, s, col):
+    """Words over a picture, with a dark edge all round for the bright ones."""
+    for dx, dy in ((-2, -2), (2, -2), (-2, 2), (2, 2)):
+        text(img, x + dx, y + dy, s, PANEL)
+    text(img, x, y, s, col)
+
+
 def scr_pause(bg):
     img = dim(bg)
-    x = (W - tw("LINE HOLD")) // 2
-    for dx, dy in ((-2, -2), (2, -2), (-2, 2), (2, 2)):
-        text(img, x + dx, 160 + dy, "LINE HOLD", PANEL)
-    text(img, x, 160, "LINE HOLD", AMBER)
+    edged(img, (W - tw("LINE HOLD")) // 2, 160, "LINE HOLD", AMBER)
     for i, (s, sel) in enumerate((("RESUME", True), ("RESTART", False), ("SETTINGS", False), ("QUIT", False))):
         y = 208 + i * 24
-        text(img, PF_X * C + 24, y, s, BONE if sel else DIM)
+        edged(img, PF_X * C + 24, y, s, BONE if sel else DIM)
         if sel:
-            text(img, PF_X * C + 4, y, ">", AMBER)
-    footer(img, "ESC RESUME   Q QUIT")
+            edged(img, PF_X * C + 4, y, ">", AMBER)
+    footer(img, "ESC RESUME   R RESTART   Q QUIT")
     return img
 
 
@@ -661,27 +665,64 @@ def scr_gameover(bg):
     return img
 
 
-def scr_settings(bg):
+def settings_page(bg, title, keys):
     img = dim(bg)
     header(img)
-    panel(img, 5, 3, 34, 26, "SETTINGS")
+    panel(img, 5, 3, 34, 26, title)
+    footer(img, keys)
+    return img
+
+
+def settings_row(img, x, y, label, sel):
+    if sel:
+        ImageDraw.Draw(img).rectangle([104, y - 8, 535, y + 22], fill=hx("#331111"))
+    text(img, x, y, label, BONE if sel else DIM)
+
+
+CHANGE = "^v SELECT  <> CHANGE  ESC BACK"
+
+
+def scr_settings(bg):
+    img = settings_page(bg, "SETTINGS", CHANGE)
     d = ImageDraw.Draw(img)
-    rows = [("DAS", "10 FR"), ("ARR", "02 FR"), ("GHOST", "ON"), ("MUSIC", "ON"), ("MUSIC VOL", "#"),
-            ("EFFECTS", "ON"), ("BACKDROPS", "ON"), ("KEYS", "REMAP")]
+    rows = [("GHOST", "ON"), ("MUSIC", "ON"), ("MUSIC VOL", 7), ("EFFECTS", "ON"), ("EFFECT VOL", 7),
+            ("MASTER VOL", 10), ("BACKDROPS", "ON"), ("SPEED", "CHANGE"), ("KEYS", "CHANGE")]
     for i, (k, v) in enumerate(rows):
-        y = 92 + i * 34
-        sel = i == 0
+        y, sel = 96 + i * 34, i == 0
+        settings_row(img, 144, y, k, sel)
         if sel:
-            d.rounded_rectangle([112, y - 8, 527, y + 22], radius=4, fill=hx("#3a1a10"))
             text(img, 120, y, ">", AMBER)
-        text(img, 144, y, k, BONE if sel else DIM)
-        if v == "#":
+        if isinstance(v, int):
             for j in range(10):
-                d.rounded_rectangle([352 + j * 16, y, 363 + j * 16, y + 13], radius=2, fill=AMBER if j < 8 else LINE)
+                d.rectangle([352 + j * 16, y, 363 + j * 16, y + 13], fill=AMBER if j < v else LINE)
         else:
             text(img, 352, y, v, AMBER if sel else BONE)
-        text(img, 496, y, ">", LINE)
-    footer(img, "^v SELECT  <> CHANGE  ESC BACK")
+    return img
+
+
+def scr_speed(bg):
+    img = settings_page(bg, "SPEED", CHANGE)
+    for i, (k, v) in enumerate((("DELAYED AUTO SHIFT", "10 FR"), ("AUTO REPEAT RATE", "02 FR"))):
+        settings_row(img, 112, 104 + i * 34, k, i == 0)
+        text(img, 432, 104 + i * 34, v, AMBER if i == 0 else BONE)
+    for i, s in enumerate(("HOW LONG LEFT OR RIGHT IS", "HELD BEFORE THE PIECE", "STARTS TO SLIDE.", "",
+                           "60 FR IS ONE SECOND.")):
+        text(img, 112, 220 + i * 26, s, DIM)
+    return img
+
+
+def scr_keys(bg):
+    img = settings_page(bg, "KEYS", "ENTER SET   DEL CLEAR   ESC BACK")
+    rows = [("LEFT", "LEFT", "-"), ("RIGHT", "RIGHT", "-"), ("SOFT DROP", "DOWN", "-"), ("HARD DROP", "SPACE", "-"),
+            ("TURN RIGHT", "UP", "X"), ("TURN LEFT", "Z", "-"), ("TURN 180", "A", "-"), ("HOLD", "C", "LSHIFT"),
+            ("PAUSE", "P", "-"), ("RESET ALL", "", "")]
+    for i, (k, a, b) in enumerate(rows):
+        y, sel = 88 + i * 32, i == 0
+        settings_row(img, 112, y, k, sel)
+        text(img, 312, y, a, AMBER if sel else BONE)
+        text(img, 432, y, b, LINE if b == "-" else BONE)
+        if sel:
+            text(img, 294, y, ">", AMBER)
     return img
 
 
@@ -701,6 +742,8 @@ if __name__ == "__main__":
         "pause": scr_pause(bgs["moonbase"]),
         "gameover": scr_gameover(bgs["derelict"]),
         "settings": scr_settings(bgs["grid-horizon"]),
+        "speed": scr_speed(bgs["grid-horizon"]),
+        "keys": scr_keys(bgs["grid-horizon"]),
     }
     for k, s in screens.items():
         to444(s).save(OUT / f"screen-{k}.png")

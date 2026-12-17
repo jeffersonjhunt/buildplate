@@ -3,7 +3,7 @@
 
 Plays each song's register writes (sidtrack.play) through two emulated 8580s, SID A left and SID B right as the sound
 card has them, and measures its loudness as ITU-R BS.1770 does (LUFS: weighted for hearing, the quiet parts left out).
-Each song's level is 64 (a quarter of the card's full mix) less what it is louder than the ten's average by, so the
+Each song's level at the loudest music volume is 64 (a quarter of the card's full mix) less what it is louder than the ten's average by, so the
 music as a whole stays as loud as it was.
 
 Run by hand when a song changes, and the header is committed: it needs pyresidfp, which the build doesn't.

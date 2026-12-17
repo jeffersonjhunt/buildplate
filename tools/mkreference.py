@@ -73,6 +73,8 @@ def pictures():
         "pause": m.scr_pause(bgs["moonbase"]),
         "gameover": m.scr_gameover(bgs["derelict"]),
         "settings": m.scr_settings(bgs["grid-horizon"]),
+        "speed": m.scr_speed(bgs["grid-horizon"]),
+        "keys": m.scr_keys(bgs["grid-horizon"]),
     }
     for k, s in screens.items():
         m.to444(s).save(png / f"screen-{k}.png")

@@ -139,6 +139,28 @@ def draw_frame(img, w, h, inset, radius, line_radius, line_width, line):
     d.rounded_rectangle([6, 6, w - 7, h - 7], radius=line_radius, outline=line, width=line_width)
 
 
+# The NEW HI SHIFT stamp, as ooe_mock640 puts it on the LINE STOP box at (206, 288), turned by 3 degrees.
+STAMP_X, STAMP_Y = 0, 96
+
+
+def stamp_cut():
+    """The stamp's picture on the panel's colour, its pixels outside the ink the key, and where it goes on the screen."""
+    from PIL import Image
+    over = Image.new("RGB", (260, 64), PANEL)
+    clear = Image.new("RGB", (260, 64), FRAME_KEY)
+    for im in (over, clear):
+        m640.stamp(im, 0, 0, "NEW HI SHIFT", angle=3)
+    o, c = over.load(), clear.load()
+    ink = [(x, y) for y in range(64) for x in range(260) if c[x, y] != FRAME_KEY]
+    for y in range(64):
+        for x in range(260):
+            if c[x, y] == FRAME_KEY:
+                o[x, y] = FRAME_KEY
+    x0, y0 = min(x for x, _ in ink), min(y for _, y in ink)
+    x1, y1 = max(x for x, _ in ink) + 1, max(y for _, y in ink) + 1
+    return over.crop((x0, y0, x1, y1)), 206 + x0, 288 + y0
+
+
 def make_sheet():
     """The UI sheet as a list of rows, each 640 RGB444 words."""
     from PIL import Image, ImageDraw
@@ -174,8 +196,8 @@ def make_sheet():
     # row 4 (continued): ONE OFF STAX at 2x (header name)
     m640.text(img, 32, 48, m640.NAME, BONE)
 
-    # row 7: the stamp for a new high score
-    m640.stamp(img, 200, 160, "NEW HI SHIFT")
+    # row 6: the stamp for a new high score, what is round it the blit's key
+    img.paste(stamp_cut()[0], (STAMP_X, STAMP_Y))
 
     # at the right: the panels' tops and bottoms, with their rounded corners
     for name, y, w, cap, *how in FRAMES:
@@ -252,11 +274,14 @@ def write_sheet_h():
         lines.append("#define FRAME_%s_W  %du" % (name, w))
         lines.append("#define FRAME_%s_CAP  %du" % (name, cap))
     lines.append("")
-    lines.append("/* the stamp */")
-    lines.append("#define STAMP_HI_X  200u")
-    lines.append("#define STAMP_HI_Y  160u")
-    lines.append("#define STAMP_HI_W  200u")
-    lines.append("#define STAMP_HI_H  20u")
+    cut, at_x, at_y = stamp_cut()
+    lines.append("/* the NEW HI SHIFT stamp, with the frames' key round it, and its place on the screen */")
+    lines.append("#define STAMP_HI_X  %du" % STAMP_X)
+    lines.append("#define STAMP_HI_Y  %du" % STAMP_Y)
+    lines.append("#define STAMP_HI_W  %du" % cut.width)
+    lines.append("#define STAMP_HI_H  %du" % cut.height)
+    lines.append("#define STAMP_HI_AT_X  %du" % at_x)
+    lines.append("#define STAMP_HI_AT_Y  %du" % at_y)
     lines.append("")
     lines.append("#endif")
     lines.append("")

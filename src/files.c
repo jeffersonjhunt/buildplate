@@ -11,12 +11,22 @@
 /* The bundle's folder, with its '/'. */
 static const char *bundle;
 
-unsigned files_open(const char *name, unsigned *fh)
+static unsigned open_as(const char *name, unsigned mode, unsigned *fh)
 {
     static char path[64];
     strcpy(path, bundle);
     strcat(path, name);
-    return fs_open(path, FSO_READ, fh);
+    return fs_open(path, mode, fh);
+}
+
+unsigned files_open(const char *name, unsigned *fh)
+{
+    return open_as(name, FSO_READ, fh);
+}
+
+unsigned files_create(const char *name, unsigned *fh)
+{
+    return open_as(name, FSO_WRITE | FSO_CREATE | FSO_TRUNC, fh);
 }
 
 int files_find(void)

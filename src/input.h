@@ -1,13 +1,24 @@
 /* input.h: the bridge from OODOS's input events to the engine's masks.
  *
  * input.c reads in_read's events (the keyboard's keys, with INK_KEY|INO_TAKE) and turns each key's down and up into
- * an engine_press or engine_release. The mapping from a key (its HID usage) to an action is the spec's.
+ * an engine_press or engine_release. Which key (its HID usage) does what
+ * is the player's, from settings.h, but for the few that are fixed.
  *
  * The engine's actions and masks are in engine.h; this file owns only the key-to-action table and the event loop. */
 #ifndef STAX_INPUT_H
 #define STAX_INPUT_H
 
 #include "engine.h"
+
+/* The menus' keys, above the engine's actions in the same masks; the engine knows nothing of them. */
+#define MK_UP     0x00010000uL
+#define MK_DOWN   0x00020000uL
+#define MK_LEFT   0x00040000uL
+#define MK_RIGHT  0x00080000uL
+#define MK_OK     0x00100000uL
+#define MK_BACK   0x00200000uL
+#define MK_CLEAR  0x00400000uL
+#define MK_ALL    0x007F0000uL
 
 /* Open the input device (the keyboard, with INO_TAKE so the game keeps the USB keyboard from the console), and with
  * sound the sound card's events in its queue too. Returns OODOS's error, 0 on success; the caller closes it with
@@ -21,5 +32,14 @@ void input_poll(struct engine *e);
 
 /* When the last key press happened (the event's own milliseconds): part of a new game's seed. */
 extern uint32_t input_time;
+
+/* The last key that went down in input_poll's last call, its HID usage, or 0: for giving it to an action. */
+extern unsigned input_key;
+
+/* An arrow in the last call was the keyboard's repeat, not a press. */
+extern int input_repeat;
+
+/* Nothing is held, whatever keys are down. */
+void input_let_go(struct engine *e);
 
 #endif

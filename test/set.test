@@ -1,0 +1,8 @@
+# The settings' and the high score's files, on the card: STAXSET saves them, loads them, and damages them.
+fail staxset: WRONG
+fail error
+wait STAX:/>
+usb STAXSET\r
+wait staxset:
+wait  0 failed
+wait STAX:/>

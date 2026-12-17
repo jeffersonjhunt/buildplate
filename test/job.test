@@ -625,14 +625,8 @@ key up space
 sleep 40
 # </plan>
 
-# The last two rows flash; the HUD already says job 2, still over job 1's picture.
-pixel 253 397 FFF
-pixel 253 381 FFF
-pixel 253 413 93D
-pixel 430 440 222
-
-# They are gone, and the stack fallen, before the card: its load stops the screen as it is.
-# Esc, pressed now, is kept for after the card.
+# The last two rows are gone, and the stack fallen, before the card, still over job 1's picture: the card's load stops
+# the screen as it is. Esc, pressed as they flash, is kept for after the card.
 key down esc
 sleep 50
 key up esc
@@ -683,8 +677,8 @@ key up esc
 sleep 200
 key down q
 # The effects, in src/sfx.h's order. The plan's (make jobplan counts them): 82 moves, 33 turns, 25 hard drops, 9 singles
-# and a double; then one more hard drop, the new job, two countdowns and the start. Two songs: job 1's and job 2's.
+# and a double; then one more hard drop, the new job, two countdowns and the start. Three songs: the title's, job 1's and job 2's.
 wait stax: sfx 82 33 0 26 0 9 1 0 0 0 1 0 6 2 0 1
-wait refused 0, tunes 2
+wait refused 0, tunes 3
 key up q
 wait STAX:/>
