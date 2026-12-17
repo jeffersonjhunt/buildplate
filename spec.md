@@ -308,7 +308,7 @@ straight to the cards by `vid_fload` and `snd_fload`.
   running, and report it.
 - **Frame budget:** about 170,000 CPU cycles a frame at 10.23 MHz. Drawing is the card's: the CPU only sends
   commands. `game_step`'s worst case should stay under 20,000 cycles.
-- **Exit** (Quit, a fatal error): `snd_close`, `vid_close`, `in_close`, print `stax: ended, score N`, return 0.
+- **Exit** (Quit, a fatal error): `snd_close`, `vid_close`, `in_close`, print `stax: ended, score N, effects E, refused R, tunes T`, return 0.
   OODOS does the same if the program ends any other way, so a crash still leaves a usable console.
 
 ### State flow
@@ -544,6 +544,11 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
      priority, never a higher. The game's priorities: line stop 3; quad, T-spin and new job 2; clears, lock, hard
      drop, count and go 1; rotate, hold, move and the menu's 0. At most one new effect a frame, the highest first. A
      refused play is dropped: an effect is never worth a wait.
+  4. **The table's handles:** the card chooses each sample's handle as it is loaded, so the file's table names the
+     samples 0–15, and the game reads the table, puts the handles in and gives it to the card from memory.
+  5. **When:** a step's effect is the most important thing it did (line stop, T-spin, a clear, hard drop, lock, hold,
+     rotate, move). "New job" plays when the line's flash is over and the next card starts to load, so that it covers
+     neither the clear's own effect nor the new song's start. "Menu select" plays at a start and a restart.
 - **Effects:** move, rotate, hold, hard drop, lock, single, double, triple, quad, T-spin, new job, line stop, count,
   go, menu move, menu select ([audio/sfx/](audio/sfx/), made by `tools/stax_sfx.py`: 8-bit unsigned at 20,000 Hz,
   112 KB in all). The countdown is "count" three times and "go".
@@ -551,7 +556,8 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
   device, with `INK_SOUND` on). `SEV_TUNE_ENDED`, `SEV_TUNE_STALL` or `SEV_TUNE_JAM` on a song: start it again once;
   a second failure leaves the job silent. The voice events need nothing.
 - **Count what plays** for the tests (sound can't be checked by `oo2-test`): the effects started and refused, the
-  tunes started, printed at exit (see Testing).
+  tunes started, printed at exit (see Testing). `test/sfx.test` plays the sixteen effects on the card itself, and
+  checks that each is heard and how long it lasts.
 - **Don'ts:** no streams, no MODs, no note-block music, no SID effects, no `SOP_BEEP`.
 
 ## Files

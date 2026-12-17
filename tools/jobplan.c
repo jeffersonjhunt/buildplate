@@ -62,7 +62,7 @@ static void key(const char *k)
 int main(void)
 {
     struct game g, t;
-    int turns, dx, i, bt, bd, pieces = 0;
+    int turns, dx, i, bt, bd, pieces = 0, moves = 0, turned = 0, spins = 0, cleared[5] = { 0 };
 
     game_init(&g, 1, SEED);
     while (g.job == 1 && g.state == 0 && pieces < 60) {
@@ -85,11 +85,17 @@ int main(void)
         place(&g, bt, bd);
         game_hard_drop(&g);
         pieces++;
+        moves += bd < 0 ? -bd : bd;
+        turned += bt;
+        if (g.tspin) spins++;
+        else cleared[g.clear_count]++;
         for (i = 0; i < bt; i++) key("x");
         for (i = 0; i < (bd < 0 ? -bd : bd); i++) key(bd < 0 ? "left" : "right");
         key("space");
     }
     fprintf(stderr, "jobplan: %d pieces, %u lines, job %u, score %lu\n", pieces, g.lines, g.job, (unsigned long)g.score);
+    fprintf(stderr, "effects: move %d, rotate %d, hard drop %d, single %d, double %d, triple %d, quad %d, T-spin %d\n",
+            moves, turned, cleared[0], cleared[1], cleared[2], cleared[3], cleared[4], spins);
     for (i = 3; i >= 0; i--) {
         int x;
         for (x = 0; x < (int)BOARD_W; x++) fputc(" IOTSZJL"[board_cell(x, i)] == ' ' ? '.' : " IOTSZJL"[board_cell(x, i)], stderr);

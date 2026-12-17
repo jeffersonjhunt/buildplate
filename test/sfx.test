@@ -1,0 +1,6 @@
+# The sixteen effects on the sound card: STAXSFX plays each from the game's bank, and times and hears it.
+fail staxsfx: error
+fail WRONG
+wait STAX:/>
+usb STAXSFX\r
+wait staxsfx: 16 effects right, 0 wrong

@@ -1,8 +1,11 @@
-/* sound.c: the sound card: the ten jobs' songs.
+/* sound.c: the sound card: the ten jobs' songs and the sixteen effects.
  *
  * The .sid files go from the disk straight into the card's store, all ten at the start, and the card's own 6510 plays
  * one at no cost to the game. A song goes round by itself, so it should never end: if the card says one stalled,
  * jammed or ended, it is started again once, and if that fails too the job goes on in silence.
+ *
+ * The effects are the card's sound bank, STAX.SFX (tools/mkbank.py says what is in it), loaded once. The card hands
+ * out the voices; a song has both SIDs, so an effect is always the ES5503's.
  *
  * MIT licence: see TRADEMARKS.md. */
 #include <string.h>
@@ -12,12 +15,54 @@
 
 #define SONGS 10u
 
-unsigned sound_tunes;
+unsigned sound_tunes, sound_refused;
+unsigned sound_effects[SFX_N];
+
+/* The effects' priorities, in sfx.h's order: the card never takes a voice from a higher one for a lower. */
+static const unsigned char priority[SFX_N] = {
+    0, 0, 0,                            /* move, rotate, hold */
+    1, 1, 1, 1, 1,                      /* hard drop, lock, single, double, triple */
+    2, 2, 2,                            /* quad, T-spin, new job */
+    3,                                  /* line stop */
+    1, 1,                               /* count, go */
+    0, 0,                               /* menu move, menu select */
+};
+#define NONE SFX_N
+
+static int have_bank;
+static unsigned asked = NONE;           /* the frame's effect so far */
 
 static int have_card;
 static unsigned tune[SONGS];            /* the card's handles, 0 for a song that isn't there */
 static unsigned playing;                /* the handle of the one playing, 0 none */
 static int again;                       /* it has been started again already */
+
+/* The bank: each sample into the card's store, then the table, each definition with its sample's handle. */
+static int load_bank(void)
+{
+    static unsigned long index[SFX_INDEX / 4];
+    static unsigned char table[SFX_N * SFX_DEF];
+    unsigned char a[18];
+    unsigned fh, i, done, handle, ok;
+    unsigned long n;
+
+    if (files_open("STAX.SFX", &fh)) return 0;
+    ok = fs_read(fh, index, SFX_INDEX, &done) == 0 && done == SFX_INDEX && index[2 * SFX_N + 1] == sizeof table
+         && fs_seek(fh, (long)index[2 * SFX_N], FSS_SET, &n) == 0
+         && fs_read(fh, table, sizeof table, &done) == 0 && done == sizeof table;
+    memset(a, 0, sizeof a);
+    a[8] = (unsigned char)(20000u & 255u);              /* the rate they were made at; unsigned, no loop */
+    a[9] = (unsigned char)(20000u >> 8);
+    for (i = 0; ok && i < SFX_N; i++) {
+        ok = fs_seek(fh, (long)index[2 * i], FSS_SET, &n) == 0
+             && snd_fload(SOP_SAMPLE_LOAD, a, sizeof a, fh, index[2 * i + 1], &handle, 0, &n) == 0;
+        table[i * SFX_DEF + SFX_DEF_SAMPLE] = (unsigned char)handle;
+        table[i * SFX_DEF + SFX_DEF_SAMPLE + 1] = (unsigned char)(handle >> 8);
+    }
+    fs_close(fh);
+    memset(a, 0, 5);                                    /* from effect 0 */
+    return ok && snd_load(SOP_EFFECT_LOAD, a, 5, table, sizeof table, &handle, 0) == 0;
+}
 
 int sound_open(void)
 {
@@ -35,14 +80,37 @@ int sound_open(void)
         fs_close(fh);
     }
     sound_volume(10);
+    have_bank = load_bank();
     return 1;
 }
 
 void sound_close(void)
 {
     if (have_card) (void)snd_close();
-    have_card = 0;
+    have_card = have_bank = 0;
     playing = 0;
+}
+
+void sound_effect(unsigned sfx)
+{
+    if (asked == NONE || priority[sfx] > priority[asked]) asked = sfx;
+}
+
+void sound_frame(void)
+{
+    unsigned char a[7];
+    unsigned sfx = asked;
+
+    asked = NONE;
+    if (sfx == NONE || !have_bank) return;
+    a[0] = (unsigned char)sfx;
+    a[1] = 255;                         /* the volume */
+    a[2] = 128;                         /* the centre */
+    a[3] = priority[sfx];
+    a[4] = a[5] = 0;                    /* its own pitch */
+    a[6] = 2;                           /* on the ES5503 */
+    if (snd_cmd(SOP_PLAY, a, sizeof a, 0, 0)) sound_refused++;
+    else sound_effects[sfx]++;
 }
 
 /* Play a tune: its start song, its own clock, until stopped, no fade. */
