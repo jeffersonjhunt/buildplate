@@ -404,6 +404,12 @@ key up enter
 sleep 120
 sleep 3800
 
+# Down to the floor with the soft drop, and left there: the piece locks by itself.
+key down down
+sleep 2400
+key up down
+sleep 100
+
 # Q does nothing in play; from pause it ends the game. (It is let go after the last lines: a key
 # change while they are printed would cut them in two for this script.)
 key down q
@@ -417,8 +423,8 @@ key up esc
 sleep 200
 key down q
 # The effects, in src/sfx.h's order. Moves: 3 to the left wall and 3 to the right twice over, and 2 more. Two holds, two
-# singles, two line stops; four games' countdowns and a resume's; four starts and three restarts.
-wait stax: sfx 14 0 2 37 0 2 0 0 0 0 0 2 15 5 0 7
+# singles, two line stops and a piece that locks by itself; four games' countdowns and a resume's; four starts and three restarts.
+wait stax: sfx 14 0 2 37 1 2 0 0 0 0 0 2 15 5 0 7
 wait refused 0, tunes 4
 key up q
 wait STAX:/>

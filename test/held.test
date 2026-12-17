@@ -1,0 +1,35 @@
+# The sound card in another program's hands: the game is played as ever, and starts no effect and no song.
+fail staxhold: error
+wait STAX:/>
+usb STAXHOLD &\r
+wait staxhold: the card is held
+usb STAX-S\r
+wait stax: ready
+sleep 500
+key down space
+sleep 50
+key up space
+sleep 1800
+key down x
+sleep 50
+key up x
+sleep 4200
+
+# The first piece, the L, to the left wall and dropped: its flat side is on the floor.
+key down left
+sleep 600
+key up left
+sleep 100
+key down space
+sleep 50
+key up space
+sleep 300
+pixel 253 413 B40
+key down esc
+sleep 50
+key up esc
+sleep 300
+key down q
+wait effects 0, refused 0, tunes 0
+key up q
+wait STAX:/>

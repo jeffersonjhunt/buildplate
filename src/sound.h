@@ -26,8 +26,8 @@ void sound_volume(unsigned vol);
 /* One of the card's events, from the input queue. */
 void sound_event(const struct in_event *ev);
 
-/* Ask for an effect (SFX_) this frame, and play what was asked for: one a frame, the one of the highest priority, and of
- * the same the first. One the card refuses is dropped. */
+/* Ask for an effect (SFX_) this frame, and play what was asked for: one a frame, the one of the highest priority, and
+ * of the same the first. One the card refuses is dropped. */
 void sound_effect(unsigned sfx);
 void sound_frame(void);
 

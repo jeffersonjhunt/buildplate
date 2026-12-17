@@ -1,9 +1,11 @@
-/* staxsfx.c: STAXSFX, the effects on the sound card itself, by the game's own src/sound.c. Asks for each of the sixteen,
- * and for each checks that the card was heard (SOP_LEVELS) and that its voice was done (SEV_VOICE_DONE, the card's
- * event) when that sample is over: each effect plays its own sample, at its own rate, to its end. How long that is
- * comes from the .wav files in audio/sfx/, not from the bank (build/sfxwavs.h, which the Makefile writes).
+/* staxsfx.c: STAXSFX, the effects on the sound card itself, by the game's own src/sound.c. Asks for each of the
+ * sixteen, and for each checks that the card was heard (SOP_LEVELS) and that its voice was done (SEV_VOICE_DONE, the
+ * card's event) when that sample is over: each effect plays its own sample, at its own rate, to its end. How long that
+ * is comes from the .wav files in audio/sfx/, not from the bank (build/sfxwavs.h, which the Makefile writes).
  *
- * Then the rules of a frame: of two effects asked for, the one of the higher priority plays, and of two alike the first.
+ * Then the rules of a frame: of two effects asked for, the one of the higher priority plays, and of two alike the
+ * first. Then, with every voice busy, what the card says of the effect that takes one (SEV_VOICE_STOLEN): the
+ * priority it was played at, which must be the spec's.
  *
  * Prints a line an effect and "staxsfx: N effects right, M wrong".
  *
@@ -24,8 +26,10 @@ static const char *const order[SFX_N] = {
     "move", "rotate", "hold", "hard-drop", "lock", "single", "double", "triple", "quad", "t-spin", "new-job",
     "line-stop", "count", "go", "menu-move", "menu-select"
 };
+/* And their priorities. */
+static const unsigned char at[SFX_N] = { 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 1, 1, 0, 0 };
 
-#define SLACK 12                        /* ms: the release, and how often this looks */
+#define SLACK 5                         /* ms over the sample: the release, and how often this looks. Never under. */
 
 /* Play what was asked for and wait for its voice to be done. The effect, or -1; its ms, and the loudest it was. */
 static int hear(unsigned long *ms, unsigned *loud)
@@ -53,8 +57,28 @@ static int hear(unsigned long *ms, unsigned *loud)
     return -1;
 }
 
+/* Ask for an effect, and the priority at which it takes another's voice, or -1 if it takes none. */
+static int takes(unsigned sfx)
+{
+    static struct in_event ev[8];
+    unsigned long from = tm_ms();
+    unsigned n, i;
+
+    sound_effect(sfx);
+    sound_frame();
+    do {
+        if (in_read(ev, 8, 0, &n)) return -1;
+        for (i = 0; i < n; i++) {
+            const struct in_sound *s = (const struct in_sound *)&ev[i];
+            if (s->kind == IEK_SOUND && s->event == SEV_VOICE_STOLEN) return s->data[2];
+        }
+    } while (tm_ms() - from < 4);
+    return -1;
+}
+
 int main(void)
 {
+    static struct in_event ev[8];
     unsigned long ms = 0, want;
     unsigned i, j, loud, right = 0, rules = 0;
     int got;
@@ -69,7 +93,7 @@ int main(void)
             if (strcmp(wav[j].name, order[i]) == 0) want = wav[j].n / 20;   /* 20,000 a second */
         sound_effect(i);
         got = hear(&ms, &loud);
-        if (got == (int)i && want > 0 && ms + SLACK > want && ms < want + SLACK && loud > 0) right++;
+        if (got == (int)i && want > 0 && ms >= want && ms < want + SLACK && loud > 0) right++;
         else printf("WRONG: ");
         printf("effect %u %s: %d done in %lu ms of %lu, level %u\n", i, order[i], got, ms, want, loud);
     }
@@ -80,9 +104,19 @@ int main(void)
     sound_effect(SFX_HARD_DROP);
     sound_effect(SFX_LOCK);
     rules += hear(&ms, &loud) == SFX_HARD_DROP;
-    if (rules != 2 || sound_refused) printf("WRONG: the one that plays of several, or %u refused\n", sound_refused);
+    for (i = 0; i < SFX_N; i++) {
+        /* "Hold", at 0, until one takes another's voice: there are no more, so the next takes one too. */
+        for (j = 0; j < 64 && takes(SFX_HOLD) < 0; j++) { }
+        got = takes(i);
+        if (got == at[i]) rules++;
+        else printf("WRONG: effect %u %s: took a voice at %d, not %u\n", i, order[i], got, at[i]);
+        tm_sleep(1500);                 /* until all of them are done */
+        while (in_read(ev, 8, 0, &j) == 0 && j) { }
+    }
+    if (rules != 2 + SFX_N || sound_refused)
+        printf("WRONG: the one that plays of several, or its priority, or %u refused\n", sound_refused);
     sound_close();
     in_close();
     printf("staxsfx: %u effects right, %u wrong\n", right, SFX_N - right);
-    return right != SFX_N || rules != 2;
+    return right != SFX_N || rules != 2 + SFX_N;
 }

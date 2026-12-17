@@ -133,7 +133,8 @@ static void quit(void)
     if (replay) {
         printf("stax: -T score %lu sum %lu\n", (unsigned long)g.score, board_sum());
     } else {
-        unsigned i, n = 0;
+        unsigned long n = 0;
+        unsigned i;
         for (i = 0; i < SFX_N; i++) n += sound_effects[i];
 #ifdef STAX_SEED
         /* The test build: how many of each effect, in sfx.h's order. */
@@ -141,7 +142,7 @@ static void quit(void)
         for (i = 0; i < SFX_N; i++) printf(" %u", sound_effects[i]);
         printf("\n");
 #endif
-        printf("stax: ended, score %lu, effects %u, refused %u, tunes %u\n", (unsigned long)g.score, n, sound_refused,
+        printf("stax: ended, score %lu, effects %lu, refused %u, tunes %u\n", (unsigned long)g.score, n, sound_refused,
                sound_tunes);
     }
     sound_close();

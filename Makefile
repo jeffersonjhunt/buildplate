@@ -25,7 +25,7 @@ CFLAGS := -t oodos -O --warnings-as-errors -I. -Isrc -Irender
 B      := build
 APP    := $(B)/$(NAME).APP
 
-TESTS  := test/stax.test test/play.test test/job.test test/engine.test test/sid.test test/sfx.test
+TESTS  := test/stax.test test/play.test test/job.test test/engine.test test/sid.test test/sfx.test test/held.test
 ENGINE := 1
 
 # STAXTEST: the engine test program, built from the engine's sources and test/staxtest.c.
@@ -73,6 +73,10 @@ $(B)/STAXSFX.816: test/staxsfx.c src/sound.c src/files.c $(B)/sfxwavs.h $(HDR) |
 	$(OO2SDK)/bin/cl65 $(CFLAGS) -I$(B) -m $(B)/STAXSFX.map -Ln $(B)/STAXSFX.lbl -o $@ \
 		test/staxsfx.c src/sound.c src/files.c os.lib
 
+# STAXHOLD: holds the sound card, so that the game can't have it (test/held.test).
+$(B)/STAXHOLD.816: test/staxhold.c | $(B)
+	$(OO2SDK)/bin/cl65 $(CFLAGS) -o $@ test/staxhold.c os.lib
+
 # STAXTEST natively, for fast iteration during development.
 $(B)/staxtest: $(STAXTEST_SRC) $(ENGHDR) | $(B)
 	gcc -O2 -I. -Isrc -o $@ $(STAXTEST_SRC)
@@ -104,10 +108,10 @@ $(APP)/COMMAND.816: $(B)/$(NAME).816 $(DATA) $(B)/screens.stamp $(B)/sid.stamp
 
 # The test card: the SDK's OODOS card with a volume of our own, STAX:, big enough for the game and what is still to
 # come. It holds the bundle, the test programs beside it (they use its files), and two broken bundles: in BARE
-# one without the effects, the jobs' pictures and the songs, but for half of job 1's picture and a song that jams, and in
-# NOUI one without its data. The card starts in STAX:. (mkfs.oofs makes the volume afresh each time.)
+# one without the effects, the jobs' pictures and the songs, but for half of job 1's picture and a song that jams, and
+# in NOUI one without its data. The card starts in STAX:. (mkfs.oofs makes the volume afresh each time.)
 VOLSIZE   := 32M
-TESTPROGS := $(B)/STAX-T.816 $(B)/STAX-S.816 $(B)/STAXTEST.816 $(B)/STAXSID.816 $(B)/STAXSFX.816
+TESTPROGS := $(B)/STAX-T.816 $(B)/STAX-S.816 $(B)/STAXTEST.816 $(B)/STAXSID.816 $(B)/STAXSFX.816 $(B)/STAXHOLD.816
 OOFS       = $(OO2SDK)/bin/oofs $(B)/$(NAME).OOF
 $(B)/$(NAME).OOF: $(APP)/COMMAND.816 $(TESTPROGS)
 	mkdir -p $(B)/bare/$(NAME).APP $(B)/noui/$(NAME).APP

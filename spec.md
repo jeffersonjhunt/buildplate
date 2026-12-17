@@ -536,7 +536,7 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
   1. `STAX.SFX` begins with an index (each sample's offset and length, the effect table's offset and length;
      `tools/mkbank.py`, unit B9, writes it and `src/sfx.h`). Read the index with `fs_read`, then for each sample seek
      to it and `snd_fload` its length with `SOP_SAMPLE_LOAD` (8-bit unsigned, 20,000 Hz, no loop; flags 0, so a
-     `$00` byte becomes `$01`), and the effect table the same way with `SOP_EFFECT_LOAD`.
+     `$00` byte becomes `$01`). The effect table goes last, from memory, with `SOP_EFFECT_LOAD` (4, below).
   2. **The effect table** has one sample effect a kind (kind 1: the sample's handle, rate 0 for its own, one-shot,
      attack 0, hold 0 to the sample's end, release a few ms), effects 0–15 in the order below.
   3. **Play** with `snd_cmd(SOP_PLAY)`: the effect, volume 255, pan 128, a priority 0–3, no pitch offset, chip 2 (the
@@ -548,7 +548,8 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
      samples 0–15, and the game reads the table, puts the handles in and gives it to the card from memory.
   5. **When:** a step's effect is the most important thing it did (line stop, T-spin, a clear, hard drop, lock, hold,
      rotate, move). "New job" plays when the line's flash is over and the next card starts to load, so that it covers
-     neither the clear's own effect nor the new song's start. "Menu select" plays at a start and a restart.
+     neither the clear's own effect nor the new song's start; overtime has no cards, so a job change there is silent.
+     "Menu select" plays at a start and a restart.
 - **Effects:** move, rotate, hold, hard drop, lock, single, double, triple, quad, T-spin, new job, line stop, count,
   go, menu move, menu select ([audio/sfx/](audio/sfx/), made by `tools/stax_sfx.py`: 8-bit unsigned at 20,000 Hz,
   112 KB in all). The countdown is "count" three times and "go".
@@ -557,7 +558,7 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
   a second failure leaves the job silent. The voice events need nothing.
 - **Count what plays** for the tests (sound can't be checked by `oo2-test`): the effects started and refused, the
   tunes started, printed at exit (see Testing). `test/sfx.test` plays the sixteen effects on the card itself, and
-  checks that each is heard and how long it lasts.
+  checks that each is heard, how long it lasts and its priority.
 - **Don'ts:** no streams, no MODs, no note-block music, no SID effects, no `SOP_BEEP`.
 
 ## Files
