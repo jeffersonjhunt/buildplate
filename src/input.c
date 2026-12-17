@@ -8,6 +8,7 @@
  * The key-to-action map is the player's (settings.h), by HID usage; the defaults are the spec's ("Controls and input").
  *
  * MIT licence: see TRADEMARKS.md. */
+#include <string.h>
 #include <os.h>
 #include "engine.h"
 #include "input.h"
@@ -35,12 +36,35 @@ static uint32_t fixed_action(unsigned code)
     }
 }
 
+static const uint32_t act[KA_N] = {
+    ACT_LEFT, ACT_RIGHT, ACT_DOWN, ACT_HARD, ACT_ROT_CW, ACT_ROT_CCW, ACT_ROT_180, ACT_HOLD, ACT_PAUSE
+};
+
+static unsigned char down[KA_N][2];     /* which of the player's keys are down */
+
+/* A key of the player's goes down or up. The actions it ends by going up: not one whose other key is still down. */
+static uint32_t track(unsigned code, unsigned char to)
+{
+    uint32_t ends = 0;
+    unsigned i, k;
+    for (i = 0; i < KA_N; i++)
+        for (k = 0; k < 2; k++)
+            if (code && set.key[i][k] == code) {
+                down[i][k] = to;
+                if (!down[i][k ^ 1]) ends |= act[i];
+            }
+    return ends;
+}
+
+void input_let_go(struct engine *e)
+{
+    memset(down, 0, sizeof down);
+    e->held = 0;
+}
+
 /* What a key does: what it always does, and what the player has given it. */
 static uint32_t key_action(unsigned code)
 {
-    static const uint32_t act[KA_N] = {
-        ACT_LEFT, ACT_RIGHT, ACT_DOWN, ACT_HARD, ACT_ROT_CW, ACT_ROT_CCW, ACT_ROT_180, ACT_HOLD, ACT_PAUSE
-    };
     uint32_t a = fixed_action(code);
     unsigned i;
     for (i = 0; i < KA_N; i++)
@@ -50,6 +74,7 @@ static uint32_t key_action(unsigned code)
 
 uint32_t input_time;
 unsigned input_key;
+int input_repeat;
 
 unsigned input_open(int sound)
 {
@@ -60,25 +85,29 @@ void input_poll(struct engine *e)
 {
     struct in_event ev[8];
     unsigned done, i;
-    uint32_t act;
+    uint32_t does;
 
     input_key = 0;
+    input_repeat = 0;
     while (in_read(ev, 8, 0, &done) == 0) {
         for (i = 0; i < done; i++) {
             /* Events were dropped before this one, a key's up perhaps among them: nothing is known to be held. */
-            if (ev[i].flags & IEF_LOST) e->held = 0;
+            if (ev[i].flags & IEF_LOST) input_let_go(e);
             if (ev[i].kind == IEK_SOUND) sound_event(&ev[i]);
             if (ev[i].kind != IEK_KEY) continue;
-            act = key_action(ev[i].code);
+            does = key_action(ev[i].code);
             if (ev[i].flags & IEF_UP) {
-                engine_release(e, act);
+                engine_release(e, fixed_action(ev[i].code) | track(ev[i].code, 0));
             } else if (ev[i].flags & IEF_REPEAT) {
                 /* The keyboard's own repeat is for the menus; in the game the engine's is the repeat. */
-                e->pressed |= act & (MK_UP | MK_DOWN | MK_LEFT | MK_RIGHT);
+                does &= MK_UP | MK_DOWN | MK_LEFT | MK_RIGHT;
+                e->pressed |= does;
+                if (does) input_repeat = 1;
             } else {
                 input_key = ev[i].code;
                 input_time = ev[i].time;
-                engine_press(e, act);
+                (void)track(ev[i].code, 1);
+                engine_press(e, does);
                 e->pressed |= ACT_ANY;
             }
         }

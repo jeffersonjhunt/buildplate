@@ -132,6 +132,7 @@ static const char *const feet[3] = { change, change, "ENTER SET   DEL CLEAR   ES
 static int page, row;
 static int col;                         /* KEYS: which of the two */
 static int asking;                      /* KEYS: the next key pressed is the one */
+static int opened;                      /* the page has had no arrow of its own: one still held from the last is not for it */
 
 /* The setting a row of the first page changes, and how far it goes. */
 static unsigned char *value(int r, unsigned char *max)
@@ -277,6 +278,7 @@ static void open_page(struct screen *s, int p, int r)
     page = p;
     row = r;
     col = 0;
+    opened = 1;
     draw_page(s);
 }
 
@@ -299,19 +301,20 @@ static int nudge(unsigned char *v, unsigned char lo, unsigned char hi, uint32_t 
     return *v != was;
 }
 
-static void main_keys(struct screen *s, uint32_t pressed)
+/* once: what was pressed, without the sides' repeats, which are for the values that go up and down. */
+static void main_keys(struct screen *s, uint32_t pressed, uint32_t once)
 {
     unsigned char max, *v = value(row, &max);
 
     if (v == 0) {
-        if (pressed & (MK_OK | MK_RIGHT)) {
+        if (once & (MK_OK | MK_RIGHT)) {
             sound_effect(SFX_MENU_SELECT);
             open_page(s, row == R_SPEED ? PG_SPEED : PG_KEYS, 0);
         }
         return;
     }
     if (max == 1) {
-        if (!(pressed & (MK_OK | MK_LEFT | MK_RIGHT))) return;
+        if (!(once & (MK_OK | MK_LEFT | MK_RIGHT))) return;
         *v ^= 1;
     } else if (!nudge(v, 0, max, pressed)) {
         return;
@@ -358,6 +361,7 @@ static void keys_keys(struct screen *s, uint32_t pressed)
 int menu_settings(struct screen *s, int show, uint32_t pressed)
 {
     int was = row;
+    uint32_t once;
 
     if (show) {
         (void)draw_backdrop(s, 0, 0, 640, 480);
@@ -380,14 +384,20 @@ int menu_settings(struct screen *s, int show, uint32_t pressed)
         open_page(s, PG_MAIN, page == PG_SPEED ? R_SPEED : R_KEYS);
         return MENU_NONE;
     }
+    if (!input_repeat) {
+        if (pressed & (MK_UP | MK_DOWN | MK_LEFT | MK_RIGHT)) opened = 0;
+    } else if (opened) {
+        pressed &= ~(uint32_t)(MK_UP | MK_DOWN | MK_LEFT | MK_RIGHT);
+    }
+    once = input_repeat ? pressed & ~(uint32_t)(MK_LEFT | MK_RIGHT) : pressed;
     if (move(&row, counts[page], pressed)) {
         draw_row(s, was);
         draw_row(s, row);
         if (page == PG_SPEED) draw_help(s);
         return MENU_NONE;
     }
-    if (page == PG_MAIN) main_keys(s, pressed);
+    if (page == PG_MAIN) main_keys(s, pressed, once);
     else if (page == PG_SPEED) speed_keys(s, pressed);
-    else keys_keys(s, pressed);
+    else keys_keys(s, once);
     return MENU_NONE;
 }

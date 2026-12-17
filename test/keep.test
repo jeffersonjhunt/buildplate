@@ -158,7 +158,7 @@ pixel 375 301 111
 pixel 595 10 FA0
 pixel 599 18 FA0
 
-# A folder stands where the high score's file should be. The game has no high score, says once that it can't save one,
+# A folder stands where the high score's file should be. The game has no high score, says that it can't save one,
 # keeps the score while it runs, and ends as ever.
 key down esc
 sleep 50

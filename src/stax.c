@@ -257,7 +257,7 @@ static void frame_settings(void)
         draw_set_keys(menu_play_keys());
         if (before.backdrops != set.backdrops) load_backdrop(g.job > 10 ? 10 : g.job);
     }
-    g.eng.held = 0;                     /* a key down now may have been another action's */
+    input_let_go(&g.eng);               /* a key down now may have been another action's */
     back = 1;
     enter(from);
 }
@@ -557,6 +557,7 @@ static void frame_over(void)
     } else {
         keep_score();                   /* the box is up */
     }
+    if (over_rows < 21) return;         /* not before it is: a late tap may be R or Q */
     if (pressed & ACT_QUIT) quit();
     if (pressed & ACT_RESTART) {
         sound_effect(SFX_MENU_SELECT);

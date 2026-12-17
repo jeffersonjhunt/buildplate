@@ -218,7 +218,7 @@ the menus, for the arrows; never in the game.
   full names (DAS 3–18, ARR 0–6 frames).
 - When left and right are both held, the most recently pressed one wins. DAS charge carries across piece spawns.
 - **Key remapping** stores HID usages, not characters. An action has up to two keys. A key given to one action is taken
-  from any other that had it. Every action can be left without a key; RESET ALL brings the defaults back.
+  from any other that had it. An action lasts while either of its keys is down. Every action can be left without a key; RESET ALL brings the defaults back.
 - **Break** (the USB keyboard's Pause) ends the program, as it ends any; OODOS gives the display, the card and the
   keys back.
 
@@ -239,7 +239,9 @@ src/
   platform/frame.c       the frame clock: vid_vsync, tm_ms, catch-up
   platform/input.c       in_read: keys and gamepad 0 -> held mask, sound events passed on, DAS/ARR
   sound.c                snd_open, the tunes and the sound bank by snd_fload, effects, the mix
-  files.c                the bundle's folder, HISCORE/SETTINGS
+  files.c                the bundle's folder, opening and writing its files
+  settings.c             the settings and the high score, SETTINGS.DAT and HISCORE.DAT
+  menu.c                 the title's menu, the pause's, and the settings' pages
   engine/pieces.c        shape tables
   engine/srs.c           kick tables + rotate
   engine/rng.c           xorshift16 + 7-bag
@@ -446,7 +448,7 @@ pixel for pixel, with its coordinates and colours.
 | Job card | the job's backdrop with a band (y 340–431): JOB and its number, the song's title, the backdrop's name, the speed; 120 frames, any key skips |
 | Countdown | 3-2-1 over the well, 60 frames each; also after resume |
 | Pause (LINE HOLD) | as Drawing rules; RESUME, RESTART, SETTINGS, QUIT |
-| Game over (LINE STOP) | box (212,148)–(427,340): OUTPUT, JOB, LAYERS, NEW HI SHIFT if earned; R restart, Q quit |
+| Game over (LINE STOP) | box (212,148)–(427,340): OUTPUT, JOB, LAYERS, NEW HI SHIFT if earned; R restart, Q quit, once the box is up |
 | Settings | from the title or the pause: GHOST, MUSIC, MUSIC VOL, EFFECTS, EFFECT VOL, MASTER VOL, BACKDROPS, SPEED, KEYS. A change counts at once; Esc goes back, and saves `SETTINGS.DAT` if anything changed |
 | Settings: SPEED | DELAYED AUTO SHIFT and AUTO REPEAT RATE, in frames, and what the selected one means |
 | Settings: KEYS | the nine actions with their two keys, and RESET ALL. Enter, then the key to give; Delete or Backspace clears; Esc cancels |
@@ -599,7 +601,8 @@ effect starts, the card plays it at no cost to the 65816. OODOS frees everything
   - **The form of both:** `S`, then `S` (settings) or `H` (high score), a version (1), the length of the body, the body,
     and two checksum bytes. The settings' body is `struct settings` (`src/settings.h`), all bytes; the high score's is 4
     bytes, low first. A file that is missing, short, too long or damaged, or that holds a value the game can't, counts as
-    missing: the defaults, or no high score.
+    missing: the defaults, or no high score. So a save cut off by the power or by Break, in the second or less it takes,
+    loses the old one too.
   - **The high score** (the owner, 2026-12-16, stax issue 5) is one for all the starting jobs. A game counts however it
     ends: over, restarted or quit partway. Break ends the program at once, and that game's score isn't kept.
 

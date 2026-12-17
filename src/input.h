@@ -36,4 +36,10 @@ extern uint32_t input_time;
 /* The last key that went down in input_poll's last call, its HID usage, or 0: for giving it to an action. */
 extern unsigned input_key;
 
+/* An arrow in the last call was the keyboard's repeat, not a press. */
+extern int input_repeat;
+
+/* Nothing is held, whatever keys are down. */
+void input_let_go(struct engine *e);
+
 #endif

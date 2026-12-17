@@ -190,7 +190,7 @@ sleep 150
 pixel 451 151 311
 pixel 451 143 FA0
 
-# KEYS: hard drop by A, which turned the piece half round: that has no key now. Enter here is not the key, nor Esc.
+# KEYS: J, for left as well. Hard drop by A, which turned the piece half round: that has no key now. Enter here is not the key, nor Esc.
 key down esc
 sleep 50
 key up esc
@@ -205,6 +205,22 @@ key up enter
 sleep 150
 pixel 315 185 111
 pixel 331 185 EDD
+key down right
+sleep 50
+key up right
+sleep 150
+key down enter
+sleep 50
+key up enter
+sleep 150
+key down j
+sleep 50
+key up j
+sleep 150
+key down left
+sleep 50
+key up left
+sleep 150
 key down down
 sleep 50
 key up down
@@ -386,6 +402,21 @@ pixel 349 413 B40
 pixel 397 413 211
 pixel 20 200 435
 pixel 430 440 023
+
+# Left has two keys now, and one let go is not both: the J goes on to the wall by the key still held.
+key down left
+sleep 100
+key down j
+sleep 50
+key up left
+sleep 1500
+key up j
+sleep 100
+key down a
+sleep 50
+key up a
+sleep 150
+pixel 253 413 35E
 
 # QUIT, above RESUME, ends it. Two songs: one at the title, and job 3's.
 key down esc
