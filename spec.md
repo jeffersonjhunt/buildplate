@@ -185,7 +185,7 @@ Base points are multiplied by the current job number (the job before the clear; 
 
 Input is OODOS's **input device** (group `$12`, Programmer's Guide chapter 7): the game opens it with `in_open()` for keys, gamepads and the sound card's events, with `INO_TAKE` so typed characters don't also go to the console, and reads every press and release as a 16-byte event with `in_read()`, each stamped in milliseconds. Never read the console (`con_getc`) during play.
 
-The player can change the keys (the KEYS page). These are the defaults:
+The player can change the keys (the KEYS page), not the gamepad's buttons. These are the defaults:
 
 | Action | Keyboard default (HID usage) | Gamepad 0 |
 | --- | --- | --- |
@@ -198,12 +198,17 @@ The player can change the keys (the KEYS page). These are the defaults:
 | Rotate 180° | A (`$04`) | — |
 | Hold | C (`$06`), Left Shift (`$E1`) | a shoulder button |
 | Pause | P (`$13`); Esc (`$29`) always | Start |
-| Restart (from pause or game over) | R (`$15`), always | — |
+| Restart (from pause or game over) | R (`$15`), always | Start, at game over |
 | Quit to the shell (from title, pause or game over) | Q (`$14`), always | — |
 
 **The menus' keys are fixed** (the owner, 2026-12-16, stax issue 5): the arrows, Enter (either), Space and Esc work
 the menus whatever the player has given the game's actions, and Esc always pauses. The keyboard's own repeat counts in
 the menus, for the arrows; never in the game.
+
+**A gamepad in the menus:** the d-pad is the arrows, A is Enter and B is Esc, but that B doesn't pause. Start at the
+title starts the job shown, whichever row the cursor is on; in a pause it goes back to the game. A button held doesn't
+repeat in the menus. The pad can't be given to an action on the KEYS page, where B cancels. The game reads gamepad 0
+only, the first plugged in.
 
 ### Reading input (`platform/input.c`)
 
@@ -218,7 +223,8 @@ the menus, for the arrows; never in the game.
   full names (DAS 3–18, ARR 0–6 frames).
 - When left and right are both held, the most recently pressed one wins. DAS charge carries across piece spawns.
 - **Key remapping** stores HID usages, not characters. An action has up to two keys. A key given to one action is taken
-  from any other that had it. An action lasts while either of its keys is down. Every action can be left without a key; RESET ALL brings the defaults back.
+  from any other that had it. An action lasts while either of its keys, or the pad's button for it, is down. Every
+  action can be left without a key; RESET ALL brings the defaults back.
 - **Break** (the USB keyboard's Pause) ends the program, as it ends any; OODOS gives the display, the card and the
   keys back.
 
@@ -642,6 +648,8 @@ each and a total (`staxtest: 214 passed, 0 failed`); `test/engine.test` runs it 
 - **The menus and the files:** `test/menu.test` goes through the title's menu, the settings and their pages, and plays
   with changed keys; `test/keep.test` ends the game and starts it again to see that the settings and the high score are
   still there, with files missing, damaged and impossible to write; `STAXSET` (`test/set.test`) tries the files' forms.
+- **The gamepad:** `oo2-test` has none, so `STAX-P` is the game with F1 to F12 made into gamepad 0's events, as OODOS
+  makes them, and `test/pad.test` plays it from the title to LINE STOP. A real pad is a manual check.
 - **The master volume** can't be tested by the card's level meter, which hears the sound before it: it is checked by ear.
 - **Required:** the title shown; a game starts with its job card; hold right and the piece reaches the wall (the
   sprite's pixels at column 9); hard drop and the well's pixels; pause hides the game; Q returns to the shell;
